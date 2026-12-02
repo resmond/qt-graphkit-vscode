@@ -2,7 +2,7 @@
   "name": "qt-graphkit-vscode",
   "displayName": "qt-graphkit",
   "description": "Work items, materials and the graph of a running qt-graphkit-app, from the repository you have open.",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "publisher": "resmond",
   "license": "LGPL-2.1-or-later",
   "repository": {
@@ -152,11 +152,6 @@
           ],
           "default": "preview",
           "description": "How work item versions and Markdown materials open from the Work Items view."
-        },
-        "qtGraphkit.privateInRed": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show private materials (kept out of git) with a red dot and a red name; off: a plain dot."
         }
       }
     }

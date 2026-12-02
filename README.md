@@ -26,7 +26,7 @@ one-line summary. Materials are private (out of git) until shared in the app.
 
 In the view, materials are sorted into folders (Test cases, Issues & PRs, Notes, Code...). A
 row shows the label, or the title without a leading "Issue #N:", and the issue or pull request
-number from its URL. A red dot marks a private material. The in-app Claude can label existing
+number from its URL. A red dot at the end of the row marks a private material. The in-app Claude can label existing
 materials with `annotate_materials`. Markdown opens in its preview; set
 `qtGraphkit.openMarkdownAs` to `source` to open it as text instead.
 

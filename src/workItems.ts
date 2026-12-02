@@ -110,8 +110,8 @@ export class PrivateDecorations implements vscode.FileDecorationProvider {
     if (uri.scheme !== MATERIAL_SCHEME || uri.query !== "private") {
       return undefined;
     }
-    const tinted = vscode.workspace.getConfiguration("qtGraphkit").get<boolean>("privateInRed", true);
-    return new vscode.FileDecoration("●", "Private: kept out of git", tinted ? new vscode.ThemeColor("charts.red") : undefined);
+    // an emoji badge keeps its own colour; a decoration colour would tint the name as well
+    return new vscode.FileDecoration("🔴", "Private: kept out of git");
   }
 }
 

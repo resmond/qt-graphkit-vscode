@@ -37,12 +37,12 @@
     "check": "tsc --noEmit",
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
     "watch": "npm run build -- --watch",
-    "package": "vsce package --no-dependencies"
+    "package": "npx --yes @vscode/vsce package --no-dependencies",
+    "smoke": "esbuild src/link.ts --bundle --outfile=dist/link.js --format=cjs --platform=node --target=node20 && node scripts/smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.100.0",
-    "@vscode/vsce": "^3.0.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.6.0"
   }

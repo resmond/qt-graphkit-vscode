@@ -1,0 +1,49 @@
+{
+  "name": "qt-graphkit-vscode",
+  "displayName": "qt-graphkit",
+  "description": "Work items, materials and the graph of a running qt-graphkit-app, from the repository you have open.",
+  "version": "0.0.1",
+  "publisher": "resmond",
+  "license": "LGPL-2.1-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/resmond/qt-graphkit-vscode"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "workspaceContains:.work-items"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "qtGraphkit.connect",
+        "title": "Connect to qt-graphkit-app",
+        "category": "qt-graphkit"
+      },
+      {
+        "command": "qtGraphkit.openWorkItem",
+        "title": "Open Work Item...",
+        "category": "qt-graphkit"
+      }
+    ]
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
+    "watch": "npm run build -- --watch",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.100.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}

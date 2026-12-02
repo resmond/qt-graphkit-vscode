@@ -20,8 +20,14 @@ Version 0.0.2:
 - **Keep File as Material** (Explorer context menu): text files, and FreeCAD documents kept as
   they are.
 
-Each capture asks for a title, a type, why it is kept and a one-line summary. Materials are
-private (out of git) until shared in the app.
+Each capture asks for a title, a short label for the tree, a type, why it is kept and a
+one-line summary. Materials are private (out of git) until shared in the app.
+
+In the view, materials are sorted into folders (Test cases, Issues & PRs, Notes, Code...). A
+row shows the label, or the title without a leading "Issue #N:", and the issue or pull request
+number from its URL. A red dot marks a private material. The in-app Claude can label existing
+materials with `annotate_materials`. Markdown opens in its preview; set
+`qtGraphkit.openMarkdownAs` to `source` to open it as text instead.
 
 Planned: Reveal in graph / Open in editor, and Run in graphkit for query parts.
 

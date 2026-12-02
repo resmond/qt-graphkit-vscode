@@ -8,6 +8,7 @@ import { Session } from "./session";
 import { WorkItem } from "./workItems";
 
 const CODE_FORMATS = new Set(["py", "c", "h", "cc", "cpp", "cxx", "hpp", "js", "ts", "sh", "cmake", "scad", "csg", "fcmacro"]);
+const TEST_FORMATS = new Set(["csg", "scad", "fcstd"]); // a whole file of these is usually a test case
 
 interface Where {
   originFile?: string;
@@ -79,6 +80,7 @@ interface GitRepository {
 
 interface Answers {
   title: string;
+  label: string;
   type: string;
   why: string;
   summary: string;
@@ -90,14 +92,24 @@ interface Answers {
 async function ask(
   session: Session,
   what: string,
-  defaults: { title: string; type: string; format?: string },
+  defaults: { title: string; type: string; format?: string; label?: string },
   extra: { url?: boolean; formats?: string[] },
 ): Promise<Answers | undefined> {
-  const steps = 4 + (extra.url ? 1 : 0) + (extra.formats ? 1 : 0);
+  const steps = 5 + (extra.url ? 1 : 0) + (extra.formats ? 1 : 0);
   let step = 0;
   const label = () => `${what} (${++step}/${steps})`;
   const title = await vscode.window.showInputBox({ title: label(), prompt: "Title", value: defaults.title, ignoreFocusOut: true });
   if (!title?.trim()) {
+    return undefined;
+  }
+  const short = await vscode.window.showInputBox({
+    title: label(),
+    prompt: `Short label for the tree (at most ${LABEL_MAX} characters; empty: the title)`,
+    value: suggestLabel(defaults.label ?? title),
+    ignoreFocusOut: true,
+    validateInput: (v) => (v.trim().length > LABEL_MAX ? `${v.trim().length}/${LABEL_MAX} characters` : undefined),
+  });
+  if (short === undefined) {
     return undefined;
   }
   const types = await session.choices("add_material", "type");
@@ -131,7 +143,20 @@ async function ask(
   if (summary === undefined) {
     return undefined;
   }
-  return { title: title.trim(), type: type.label, why, summary, url, format };
+  return { title: title.trim(), label: short.trim(), type: type.label, why, summary, url, format };
+}
+
+const LABEL_MAX = 40;
+
+/** A label to start from: the text shortened at a word, without a leading "Issue #N:". */
+function suggestLabel(text: string): string {
+  let t = text.replace(/^(?:issue|pr|pull request)?\s*#\d+\s*:\s*/i, "").replace(/\s+/g, " ").trim();
+  if (t.length > LABEL_MAX) {
+    t = t.slice(0, LABEL_MAX - 1);
+    const cut = t.lastIndexOf(" ");
+    t = (cut > 15 ? t.slice(0, cut) : t) + "…";
+  }
+  return t;
 }
 
 function originArgs(where: Where, lines?: string): Record<string, string> {
@@ -199,6 +224,7 @@ export async function addSelection(session: Session): Promise<void> {
   const out = await session.tool<{ title: string }>("add_material", {
     id,
     title: answers.title,
+    label: answers.label,
     text,
     type: answers.type,
     summary: answers.summary,
@@ -229,6 +255,7 @@ export async function pasteClipboard(session: Session): Promise<void> {
   const out = await session.tool<{ title: string }>("add_material", {
     id,
     title: answers.title,
+    label: answers.label,
     text,
     type: answers.type,
     summary: answers.summary,
@@ -255,7 +282,7 @@ export async function importFile(session: Session, uri?: vscode.Uri): Promise<vo
   const ext = path.extname(name).slice(1).toLowerCase();
   const answers = await ask(session, `Keep ${name}`, {
     title: path.parse(name).name,
-    type: ext === "log" ? "log" : CODE_FORMATS.has(ext) ? "code" : "file",
+    type: ext === "log" ? "log" : TEST_FORMATS.has(ext) ? "test-case" : CODE_FORMATS.has(ext) ? "code" : "file",
   }, {});
   if (!answers) {
     return;
@@ -265,6 +292,7 @@ export async function importFile(session: Session, uri?: vscode.Uri): Promise<vo
     id,
     path: uri.fsPath,
     title: answers.title,
+    label: answers.label,
     type: answers.type,
     summary: answers.summary,
     why: answers.why,

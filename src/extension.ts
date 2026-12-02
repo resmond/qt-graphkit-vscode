@@ -5,7 +5,7 @@
 import * as vscode from "vscode";
 import { addSelection, chooseTarget, importFile, pasteClipboard } from "./capture";
 import { Session } from "./session";
-import { Node, WorkItemsView } from "./workItems";
+import { Node, openFile, PrivateDecorations, WorkItemsView } from "./workItems";
 
 export function activate(ctx: vscode.ExtensionContext): void {
   const session = new Session(ctx.workspaceState);
@@ -16,6 +16,8 @@ export function activate(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     session,
     tree,
+    vscode.window.registerFileDecorationProvider(new PrivateDecorations()),
+    command("openFile", (file: string) => openFile(file)),
     command("connect", async () => {
       await session.connect(false);
       view.refresh();
@@ -68,6 +70,6 @@ async function openWorkItem(session: Session): Promise<void> {
   );
   if (pick) {
     const latest = pick.item.paths[pick.item.paths.length - 1];
-    await vscode.window.showTextDocument(vscode.Uri.file(latest), { preview: true });
+    await openFile(latest);
   }
 }

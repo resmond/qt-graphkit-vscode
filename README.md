@@ -6,15 +6,24 @@ the Python console, scripts and its configuration. The two talk over qt-graphkit
 link**, a local socket that only your user can reach (protocol: qt-graphkit-app
 `docs/editor-link.md`).
 
-Early: version 0.0.1 connects and opens work items. Planned next:
-- a Work Items tree (items, versions, materials with their provenance);
-- capture commands:
-  - **Add selection as material**: records the repository-relative path, the lines and the
-    commit;
-  - **Paste clipboard as material**, with its URL;
-  - **Import file**;
-- **Reveal in graph** and **Open in editor**;
-- **Run in graphkit** for query parts.
+Version 0.0.2:
+- **Work Items** view in the Explorer: work items, their versions (newest first) and their
+  materials. Hovering over a material shows its summary, why it was kept and its origin.
+  Clicking opens it. The view refreshes when the app reports a change.
+- **Target work item:** where new materials go. Right-click a work item to set it, or use
+  the target button on the view.
+- **Keep Selection as Material** (editor context menu): whole lines, recorded with the
+  repository-relative path, the lines and the commit, and a note when the file has uncommitted
+  or unsaved changes.
+- **Keep Clipboard as Material...** (button on the view): for a forum post or a web page, with
+  its URL.
+- **Keep File as Material** (Explorer context menu): text files, and FreeCAD documents kept as
+  they are.
+
+Each capture asks for a title, a type, why it is kept and a one-line summary. Materials are
+private (out of git) until shared in the app.
+
+Planned: Reveal in graph / Open in editor, and Run in graphkit for query parts.
 
 ## Use
 
@@ -22,7 +31,8 @@ Early: version 0.0.1 connects and opens work items. Planned next:
    --editor-link`, **Work items > Editor link**, or `editor_link = true` in its settings.
 2. Open the repository in VS Code. The status bar shows **graphkit** when connected; click it
    to connect again.
-3. Run **qt-graphkit: Open Work Item...** from the command palette.
+3. Use the **Work Items** view in the Explorer, or **qt-graphkit: Open Work Item...** in the
+   command palette.
 
 The extension never writes work item files itself: every change goes through the app, which
 keeps their format (immutable version files) and asks for approval where a model is involved.

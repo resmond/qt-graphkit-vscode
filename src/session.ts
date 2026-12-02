@@ -1,0 +1,155 @@
+// The connection to qt-graphkit-app, shared by the views and commands: connect on demand, keep
+// the status bar in step, pass on the app's notifications, and remember the target work item.
+
+import * as vscode from "vscode";
+import { forDirectory, LinkClient, ToolInfo } from "./link";
+
+export class Session implements vscode.Disposable {
+  private link: LinkClient | undefined;
+  private toolsCache: ToolInfo[] | undefined;
+  private readonly status: vscode.StatusBarItem;
+  readonly log: vscode.OutputChannel;
+  private readonly changed = new vscode.EventEmitter<string>();
+  /** Fires when the app says something changed ("workItems.changed"), or the link opens or closes. */
+  readonly onChanged = this.changed.event;
+
+  constructor(private readonly state: vscode.Memento) {
+    this.log = vscode.window.createOutputChannel("qt-graphkit");
+    this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
+    this.status.command = "qtGraphkit.connect";
+    this.showStatus();
+    this.status.show();
+  }
+
+  dispose(): void {
+    this.link?.close();
+    this.status.dispose();
+    this.log.dispose();
+    this.changed.dispose();
+  }
+
+  get connected(): boolean {
+    return this.link !== undefined;
+  }
+
+  /** The work item new materials go to (chosen in the Work Items view or when asked). */
+  get target(): string | undefined {
+    return this.state.get<string>("qtGraphkit.target");
+  }
+
+  async setTarget(id: string | undefined): Promise<void> {
+    await this.state.update("qtGraphkit.target", id);
+    this.showStatus();
+  }
+
+  repository(): string | undefined {
+    return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  }
+
+  /** The link, connecting first if needed; undefined (and a message unless quiet) if no app. */
+  async connect(quiet = false): Promise<LinkClient | undefined> {
+    const repo = this.repository();
+    if (!repo) {
+      if (!quiet) {
+        void vscode.window.showWarningMessage("qt-graphkit: open a repository folder first.");
+      }
+      return undefined;
+    }
+    const inst = forDirectory(repo);
+    if (!inst) {
+      if (!quiet) {
+        void vscode.window.showWarningMessage(
+          "qt-graphkit: no qt-graphkit-app with the editor link open on this repository. " +
+            "Start it with --editor-link, or turn on Work items > Editor link.",
+        );
+      }
+      this.dropped();
+      return undefined;
+    }
+    if (this.link && this.link.instance.pid === inst.pid) {
+      return this.link;
+    }
+    this.link?.close();
+    try {
+      this.link = await LinkClient.connect(inst);
+    } catch (e) {
+      this.dropped();
+      if (!quiet) {
+        void vscode.window.showErrorMessage(`qt-graphkit: cannot connect: ${(e as Error).message}`);
+      }
+      return undefined;
+    }
+    this.toolsCache = undefined;
+    this.link.on("notification", (method: string, params: unknown) => {
+      this.log.appendLine(`${new Date().toISOString()} ${method} ${JSON.stringify(params ?? {})}`);
+      if (method === "workItems.changed") {
+        this.changed.fire(method);
+      }
+    });
+    this.link.on("close", () => {
+      this.log.appendLine("the app closed the link");
+      this.dropped();
+    });
+    this.log.appendLine(`connected to qt-graphkit-app pid ${inst.pid}: ${String(this.link.hello.work_items_dir)}`);
+    this.showStatus();
+    this.changed.fire("connected");
+    return this.link;
+  }
+
+  /** Call a tool as the user; the parsed JSON result, or undefined after showing the error. */
+  async tool<T>(name: string, args: Record<string, unknown>, quiet = false): Promise<T | undefined> {
+    const link = await this.connect(quiet);
+    if (!link) {
+      return undefined;
+    }
+    let out;
+    try {
+      out = await link.tool(name, args, "user");
+    } catch (e) {
+      void vscode.window.showErrorMessage(`qt-graphkit: ${name}: ${(e as Error).message}`);
+      return undefined;
+    }
+    if (out.is_error) {
+      void vscode.window.showErrorMessage(`qt-graphkit: ${name}: ${out.content}`);
+      return undefined;
+    }
+    try {
+      return JSON.parse(out.content) as T;
+    } catch {
+      return out.content as unknown as T;
+    }
+  }
+
+  /** The values a tool's argument may take (its schema's enum), e.g. material types. */
+  async choices(tool: string, arg: string): Promise<string[]> {
+    const link = await this.connect(true);
+    if (!link) {
+      return [];
+    }
+    this.toolsCache ??= await link.tools("user");
+    const spec = this.toolsCache.find((t) => t.name === tool);
+    const props = (spec?.schema as { properties?: Record<string, { enum?: string[] }> })?.properties;
+    return props?.[arg]?.enum ?? [];
+  }
+
+  private dropped(): void {
+    const had = this.link !== undefined;
+    this.link = undefined;
+    this.toolsCache = undefined;
+    this.showStatus();
+    if (had) {
+      this.changed.fire("disconnected");
+    }
+  }
+
+  private showStatus(): void {
+    const target = this.target ? `\nNew materials go to: ${this.target}` : "";
+    if (this.link) {
+      this.status.text = "$(type-hierarchy) graphkit";
+      this.status.tooltip = `Connected to qt-graphkit-app (pid ${this.link.instance.pid})\n${String(this.link.hello.work_items_dir)}${target}`;
+    } else {
+      this.status.text = "$(debug-disconnect) graphkit";
+      this.status.tooltip = "Not connected: click to connect to a qt-graphkit-app open on this repository";
+    }
+  }
+}

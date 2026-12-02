@@ -2,7 +2,7 @@
   "name": "qt-graphkit-vscode",
   "displayName": "qt-graphkit",
   "description": "Work items, materials and the graph of a running qt-graphkit-app, from the repository you have open.",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "resmond",
   "license": "LGPL-2.1-or-later",
   "repository": {
@@ -24,14 +24,114 @@
       {
         "command": "qtGraphkit.connect",
         "title": "Connect to qt-graphkit-app",
-        "category": "qt-graphkit"
+        "category": "qt-graphkit",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "qtGraphkit.refresh",
+        "title": "Refresh Work Items",
+        "category": "qt-graphkit",
+        "icon": "$(refresh)"
       },
       {
         "command": "qtGraphkit.openWorkItem",
         "title": "Open Work Item...",
         "category": "qt-graphkit"
+      },
+      {
+        "command": "qtGraphkit.chooseTarget",
+        "title": "Choose Target Work Item...",
+        "category": "qt-graphkit",
+        "icon": "$(target)"
+      },
+      {
+        "command": "qtGraphkit.setTarget",
+        "title": "Set as Target for New Materials",
+        "category": "qt-graphkit"
+      },
+      {
+        "command": "qtGraphkit.openProvenance",
+        "title": "Open Provenance",
+        "category": "qt-graphkit"
+      },
+      {
+        "command": "qtGraphkit.addSelection",
+        "title": "Keep Selection as Material",
+        "category": "qt-graphkit"
+      },
+      {
+        "command": "qtGraphkit.pasteClipboard",
+        "title": "Keep Clipboard as Material...",
+        "category": "qt-graphkit",
+        "icon": "$(clippy)"
+      },
+      {
+        "command": "qtGraphkit.importFile",
+        "title": "Keep File as Material",
+        "category": "qt-graphkit"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "qtGraphkit.workItems",
+          "name": "Work Items"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "qtGraphkit.refresh",
+          "when": "view == qtGraphkit.workItems",
+          "group": "navigation@1"
+        },
+        {
+          "command": "qtGraphkit.pasteClipboard",
+          "when": "view == qtGraphkit.workItems",
+          "group": "navigation@2"
+        },
+        {
+          "command": "qtGraphkit.chooseTarget",
+          "when": "view == qtGraphkit.workItems",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "qtGraphkit.setTarget",
+          "when": "view == qtGraphkit.workItems && viewItem == workItem"
+        },
+        {
+          "command": "qtGraphkit.openProvenance",
+          "when": "view == qtGraphkit.workItems && viewItem == material"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "qtGraphkit.addSelection",
+          "when": "editorTextFocus",
+          "group": "qtGraphkit@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "qtGraphkit.importFile",
+          "when": "resourceScheme == file && !explorerResourceIsFolder",
+          "group": "qtGraphkit@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "qtGraphkit.setTarget",
+          "when": "false"
+        },
+        {
+          "command": "qtGraphkit.openProvenance",
+          "when": "false"
+        }
+      ]
+    }
   },
   "scripts": {
     "check": "tsc --noEmit",
@@ -45,5 +145,6 @@
     "@types/vscode": "^1.100.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.6.0"
-  }
+  },
+  "extensionDependencies": []
 }

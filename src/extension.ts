@@ -5,7 +5,7 @@
 import * as vscode from "vscode";
 import { addSelection, chooseTarget, importFile, pasteClipboard } from "./capture";
 import { Session } from "./session";
-import { currentFile, Node, openFile, PrivateDecorations, WorkItem, WorkItemsView } from "./workItems";
+import { currentFile, focusOf, Node, openFile, PrivateDecorations, WorkItem, WorkItemsView } from "./workItems";
 
 export function activate(ctx: vscode.ExtensionContext): void {
   const session = new Session(ctx.workspaceState);
@@ -16,6 +16,12 @@ export function activate(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     session,
     tree,
+    tree.onDidChangeSelection((e) => {
+      const node = e.selection[0];
+      if (node) {
+        void session.focus(focusOf(node));
+      }
+    }),
     vscode.window.registerFileDecorationProvider(new PrivateDecorations()),
     command("openFile", (file: string) => openFile(file)),
     command("connect", async () => {

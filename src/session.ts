@@ -120,6 +120,21 @@ export class Session implements vscode.Disposable {
     }
   }
 
+  /** Tell the app what is selected, for the editor_focus tool; quietly skipped without a link. */
+  async focus(selected: Record<string, string | undefined>): Promise<void> {
+    const link = this.link; // only an open link: a selection never starts a connection
+    const methods = (link?.hello.methods as string[] | undefined) ?? [];
+    if (!link || !methods.includes("editor.focus")) {
+      return;
+    }
+    const params = Object.fromEntries(Object.entries({ ...selected, target: this.target }).filter(([, v]) => v));
+    try {
+      await link.call("editor.focus", params);
+    } catch (e) {
+      this.log.appendLine(`editor.focus: ${(e as Error).message}`);
+    }
+  }
+
   /** The values a tool's argument may take (its schema's enum), e.g. material types. */
   async choices(tool: string, arg: string): Promise<string[]> {
     const link = await this.connect(true);

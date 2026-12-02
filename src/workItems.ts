@@ -101,6 +101,31 @@ export function shortName(m: Material): string {
   return trimmed || m.title;
 }
 
+/** What a row is, for the app's editor_focus tool. */
+export function focusOf(node: Node): Record<string, string | undefined> {
+  switch (node.kind) {
+    case "item":
+      return { work_item: node.item.id, kind: "work item", title: node.item.title };
+    case "charter":
+      return { work_item: node.item.id, kind: "charter", file: node.item.charter, path: node.item.charter_path };
+    case "iteration":
+      return { work_item: node.item.id, kind: "iteration", file: node.name, path: node.path };
+    case "material":
+      return {
+        work_item: node.item.id,
+        material: node.material.material,
+        kind: `material (${node.material.type})`,
+        title: node.material.title,
+        path: node.material.path,
+      };
+    case "group":
+    case "category":
+      return { work_item: node.item.id, kind: node.kind === "category" ? `materials: ${node.category}` : node.group };
+    default:
+      return {};
+  }
+}
+
 /** The scheme of the URIs given to material rows, so the decoration provider can mark them. */
 export const MATERIAL_SCHEME = "qt-graphkit-material";
 

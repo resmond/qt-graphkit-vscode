@@ -30,6 +30,10 @@ number from its URL. A red dot at the end of the row marks a private material. T
 materials with `annotate_materials`. Markdown opens in its preview; set
 `qtGraphkit.openMarkdownAs` to `source` to open it as text instead.
 
+Selecting a row tells the app what you are looking at, so in Claude Code (connected to the app
+through its MCP bridge, `qt-graphkit-mcp`) you can say "read the selected material" and Claude
+finds it with the `editor_focus` tool.
+
 Planned: Reveal in graph / Open in editor, and Run in graphkit for query parts.
 
 ## Use

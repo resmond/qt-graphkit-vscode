@@ -18,7 +18,7 @@ const agent = await link.tools("agent");
 console.log(`${user.length} tools for the user, ${agent.length} for an agent`);
 const out = await link.tool("list_work_items", {});
 const items = JSON.parse(out.content).items;
-console.log("work items:", items.map((i) => `${i.title} [${i.status}] ${i.versions.length} version(s)`));
+console.log("work items:", items.map((i) => `${i.title} [${i.status}] ${i.iterations.length} iteration(s)`));
 try {
   await link.call("no.such.method");
 } catch (e) {

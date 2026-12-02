@@ -7,7 +7,8 @@ link**, a local socket that only your user can reach (protocol: qt-graphkit-app
 `docs/editor-link.md`).
 
 Version 0.0.2:
-- **Work Items** view in the Explorer: work items, their versions (newest first) and their
+- **Work Items** view in the Explorer: work items, each with its charter (intent and
+  background, rarely revised), its iterations (where things stand, newest first) and its
   materials. Hovering over a material shows its summary, why it was kept and its origin.
   Clicking opens it. The view refreshes when the app reports a change.
 - **Target work item:** where new materials go. Right-click a work item to set it, or use

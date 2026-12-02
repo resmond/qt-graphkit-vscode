@@ -1,6 +1,6 @@
-// The Work Items view (Explorer): work items, then their versions and their materials sorted
-// into folders by category. Read through the app's tools; files are opened at the paths the
-// app gives.
+// The Work Items view (Explorer): work items, then each one's charter, its iterations and its
+// materials sorted into folders by category. Read through the app's tools; files are opened at
+// the paths the app gives.
 
 import * as path from "path";
 import * as vscode from "vscode";
@@ -10,9 +10,17 @@ export interface WorkItem {
   id: string;
   title: string;
   status: string;
-  versions: string[];
-  paths: string[];
+  charter: string; // charter-v1-0c4e
+  charter_path: string;
+  charters: string[];
+  iterations: string[]; // oldest first
+  iteration_paths: string[];
   updated: string;
+}
+
+/** The file a work item opens to: its latest iteration, else its charter. */
+export function currentFile(item: WorkItem): string {
+  return item.iteration_paths[item.iteration_paths.length - 1] ?? item.charter_path;
 }
 
 export interface Material {
@@ -45,8 +53,9 @@ type Category = (typeof CATEGORIES)[number]["key"];
 
 export type Node =
   | { kind: "item"; item: WorkItem }
-  | { kind: "group"; item: WorkItem; group: "versions" | "materials" }
-  | { kind: "version"; item: WorkItem; name: string; path: string }
+  | { kind: "charter"; item: WorkItem }
+  | { kind: "group"; item: WorkItem; group: "iterations" | "materials" }
+  | { kind: "iteration"; item: WorkItem; name: string; path: string; latest: boolean }
   | { kind: "category"; item: WorkItem; category: Category; materials: Material[] }
   | { kind: "material"; item: WorkItem; material: Material }
   | { kind: "message"; text: string };
@@ -146,13 +155,24 @@ export class WorkItemsView implements vscode.TreeDataProvider<Node> {
     }
     if (node.kind === "item") {
       return [
-        { kind: "group", item: node.item, group: "versions" },
+        { kind: "charter", item: node.item },
+        { kind: "group", item: node.item, group: "iterations" },
         { kind: "group", item: node.item, group: "materials" },
       ];
     }
-    if (node.kind === "group" && node.group === "versions") {
-      return node.item.versions
-        .map((name, i) => ({ kind: "version" as const, item: node.item, name, path: node.item.paths[i] }))
+    if (node.kind === "group" && node.group === "iterations") {
+      const its = node.item.iterations;
+      if (!its.length) {
+        return [{ kind: "message", text: "No iterations yet" }];
+      }
+      return its
+        .map((name, i) => ({
+          kind: "iteration" as const,
+          item: node.item,
+          name,
+          path: node.item.iteration_paths[i],
+          latest: i === its.length - 1,
+        }))
         .reverse(); // newest first
     }
     if (node.kind === "group" && node.group === "materials") {
@@ -188,22 +208,34 @@ export class WorkItemsView implements vscode.TreeDataProvider<Node> {
         const target = this.session.target === node.item.id;
         const t = new vscode.TreeItem(node.item.title, C.Collapsed);
         t.description = node.item.status + (target ? " · target" : "");
-        t.tooltip = `${node.item.id}\n${node.item.versions.length} version(s), updated ${node.item.updated}` +
+        t.tooltip = `${node.item.id}\n${node.item.iterations.length} iteration(s), updated ${node.item.updated}` +
           (target ? "\nNew materials go here" : "\nRight-click: Set as Target for new materials");
         t.iconPath = new vscode.ThemeIcon(target ? "target" : "checklist");
         t.contextValue = "workItem";
         t.id = `item:${node.item.id}`;
         return t;
       }
+      case "charter": {
+        const revisions = node.item.charters.length;
+        const t = new vscode.TreeItem("Charter", C.None);
+        t.description = revisions > 1 ? `v${revisions}` : "";
+        t.iconPath = new vscode.ThemeIcon("milestone");
+        t.tooltip = `${node.item.charter}: title, intent, background, related work\n${node.item.charter_path}`;
+        t.command = openCommand(node.item.charter_path);
+        t.id = `charter:${node.item.id}`;
+        return t;
+      }
       case "group": {
-        const label = node.group === "versions" ? `Versions (${node.item.versions.length})` : "Materials";
-        const t = new vscode.TreeItem(label, C.Collapsed);
-        t.iconPath = new vscode.ThemeIcon(node.group === "versions" ? "versions" : "library");
+        const iterations = node.group === "iterations";
+        const t = new vscode.TreeItem(iterations ? "Iterations" : "Materials", C.Collapsed);
+        t.description = iterations ? `${node.item.iterations.length}` : "";
+        t.iconPath = new vscode.ThemeIcon(iterations ? "history" : "library");
         t.id = `${node.group}:${node.item.id}`;
         return t;
       }
-      case "version": {
+      case "iteration": {
         const t = new vscode.TreeItem(node.name, C.None);
+        t.description = node.latest ? "latest" : "";
         t.iconPath = new vscode.ThemeIcon("markdown");
         t.command = openCommand(node.path);
         t.tooltip = node.path;

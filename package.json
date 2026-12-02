@@ -2,7 +2,7 @@
   "name": "qt-graphkit-vscode",
   "displayName": "qt-graphkit",
   "description": "Work items, materials and the graph of a running qt-graphkit-app, from the repository you have open.",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "resmond",
   "license": "LGPL-2.1-or-later",
   "repository": {

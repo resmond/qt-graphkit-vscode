@@ -5,7 +5,7 @@
 import * as vscode from "vscode";
 import { addSelection, chooseTarget, importFile, pasteClipboard } from "./capture";
 import { Session } from "./session";
-import { Node, openFile, PrivateDecorations, WorkItemsView } from "./workItems";
+import { currentFile, Node, openFile, PrivateDecorations, WorkItem, WorkItemsView } from "./workItems";
 
 export function activate(ctx: vscode.ExtensionContext): void {
   const session = new Session(ctx.workspaceState);
@@ -51,7 +51,7 @@ export function deactivate(): void {
 }
 
 async function openWorkItem(session: Session): Promise<void> {
-  const out = await session.tool<{ directory: string; items: { id: string; title: string; status: string; versions: string[]; paths: string[]; updated: string }[] }>("list_work_items", {});
+  const out = await session.tool<{ directory: string; items: WorkItem[] }>("list_work_items", {});
   if (!out) {
     return;
   }
@@ -63,13 +63,12 @@ async function openWorkItem(session: Session): Promise<void> {
     out.items.map((i) => ({
       label: i.title,
       description: i.status,
-      detail: `${i.id} · ${i.versions.length} version(s) · ${i.updated}`,
+      detail: `${i.id} · ${i.iterations.length} iteration(s) · ${i.updated}`,
       item: i,
     })),
-    { placeHolder: "Open a work item's latest version" },
+    { placeHolder: "Open a work item's latest iteration" },
   );
   if (pick) {
-    const latest = pick.item.paths[pick.item.paths.length - 1];
-    await openFile(latest);
+    await openFile(currentFile(pick.item));
   }
 }

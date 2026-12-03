@@ -170,7 +170,8 @@ export class WorkItemsView implements vscode.TreeDataProvider<Node> {
   async getChildren(node?: Node): Promise<Node[]> {
     if (!node) {
       if (!(await this.session.connect(true))) {
-        return [{ kind: "message", text: "Not connected: start qt-graphkit-app with the editor link" }];
+        const why = this.session.lastError || "graphkit-core is not running";
+        return [{ kind: "message", text: `Not connected: ${why}` }];
       }
       const out = await this.session.tool<{ items: WorkItem[] }>("list_work_items", {}, true);
       const items = out?.items ?? [];

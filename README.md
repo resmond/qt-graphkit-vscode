@@ -1,16 +1,17 @@
 # qt-graphkit-vscode
 
-A VS Code extension for [qt-graphkit-app](https://github.com/resmond/qt-graphkit-app): the work
-items and materials of the repository you have open, while qt-graphkit-app keeps the graph view,
-the Python console, scripts and its configuration. The two talk over qt-graphkit-app's **editor
-link**, a local socket that only your user can reach (protocol: qt-graphkit-app
-`docs/editor-link.md`).
+A VS Code extension for the work items and materials of the repository you have open. They
+are kept by [graphkit-core](https://github.com/resmond/graphkit-core), the repository's sidecar,
+which the extension starts when none is running. [qt-graphkit-app](https://github.com/resmond/qt-graphkit-app)
+keeps the graph view, the Python console, scripts and its configuration. All of them talk over
+the **editor link**: a local socket that only your user can reach (protocol: qt-graphkit-app
+`docs/editor-link.md`, decisions D18 and D21 in qt-graphkit).
 
-Version 0.0.2:
+Version 0.0.7:
 - **Work Items** view in the Explorer: work items, each with its charter (intent and
   background, rarely revised), its iterations (where things stand, newest first) and its
   materials. Hovering over a material shows its summary, why it was kept and its origin.
-  Clicking opens it. The view refreshes when the app reports a change.
+  Clicking opens it. The view refreshes when graphkit-core reports a change.
 - **Target work item:** where new materials go. Right-click a work item to set it, or use
   the target button on the view.
 - **Keep Selection as Material** (editor context menu): whole lines, recorded with the
@@ -22,7 +23,7 @@ Version 0.0.2:
   they are.
 
 Each capture asks for a title, a short label for the tree, a type, why it is kept and a
-one-line summary. Materials are private (out of git) until shared in the app.
+one-line summary. Materials are private (out of git) until shared.
 
 In the view, materials are sorted into folders (Test cases, Issues & PRs, Notes, Code...). A
 row shows the label, or the title without a leading "Issue #N:", and the issue or pull request
@@ -30,23 +31,28 @@ number from its URL. A red dot at the end of the row marks a private material. T
 materials with `annotate_materials`. Markdown opens in its preview; set
 `qtGraphkit.openMarkdownAs` to `source` to open it as text instead.
 
-Selecting a row tells the app what you are looking at, so in Claude Code (connected to the app
-through its MCP bridge, `qt-graphkit-mcp`) you can say "read the selected material" and Claude
-finds it with the `editor_focus` tool.
+Selecting a row tells graphkit-core (and qt-graphkit-app, when it is open) what you are looking
+at. So in Claude Code, connected through the MCP bridge `qt-graphkit-mcp`, you can say "read the
+selected material" and Claude finds it with the `editor_focus` tool.
 
 Planned: Reveal in graph / Open in editor, and Run in graphkit for query parts.
 
 ## Use
 
-1. Start qt-graphkit-app on the repository with the editor link open: `qt-graphkit-app
-   --editor-link`, **Work items > Editor link**, or `editor_link = true` in its settings.
-2. Open the repository in VS Code. The status bar shows **graphkit** when connected; click it
-   to connect again.
+1. Install graphkit-core in a Python environment (3.11 or later), for example the one
+   qt-graphkit-app uses. If its `graphkit-core` command is not on your PATH, set
+   **qtGraphkit.coreCommand** to its full path, e.g. `<environment>/bin/graphkit-core`.
+2. Open the repository in VS Code. The extension starts graphkit-core for it, or connects to the
+   one already running: one per repository, shared by every window and by Claude Code's bridge.
+   It stops by itself about 10 s after the last of them leaves. The status bar shows **graphkit**
+   when connected; click it to connect again.
 3. Use the **Work Items** view in the Explorer, or **qt-graphkit: Open Work Item...** in the
    command palette.
+4. For the graph, start qt-graphkit-app on the repository with its editor link open
+   (`qt-graphkit-app --editor-link`).
 
-The extension never writes work item files itself: every change goes through the app, which
-keeps their format (immutable version files) and asks for approval where a model is involved.
+The extension never writes work item files itself: every change goes through graphkit-core,
+which keeps their format (immutable version files).
 
 ## Build
 

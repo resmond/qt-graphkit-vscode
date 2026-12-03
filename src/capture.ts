@@ -26,7 +26,7 @@ export async function chooseTarget(session: Session, ask = false): Promise<strin
     return undefined;
   }
   if (out.items.length === 0) {
-    void vscode.window.showWarningMessage("qt-graphkit: no work items yet: create one in qt-graphkit-app first.");
+    void vscode.window.showWarningMessage("qt-graphkit: no work items yet: ask Claude to create one, or create one in qt-graphkit-app.");
     return undefined;
   }
   const pick = await vscode.window.showQuickPick(

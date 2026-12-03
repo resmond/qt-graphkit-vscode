@@ -1,18 +1,18 @@
-// Smoke test of the link client against a running qt-graphkit-app (needs --editor-link).
-// Usage: npm run smoke -- [repository directory]   (default: the current directory)
+// Smoke test of the link client: start (or find) graphkit-core for a repository, as the
+// extension does, and call it. qt-graphkit-app is reported when its editor link is open.
+// Usage: npm run smoke -- [repository directory] [graphkit-core command]
+//   (defaults: the current directory; $GRAPHKIT_CORE or graphkit-core on PATH)
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
-const { forDirectory, LinkClient, instances } = require("../dist/link.js");
+const { APP_DIR, CORE_DIR, forDirectory, LinkClient, runtimeDir, startCore } = require("../dist/link.js");
 
 const repo = process.argv[2] ?? process.cwd();
-console.log("apps with the link open:", instances().map((i) => `${i.pid} ${i.work_items_dir}`));
-const inst = forDirectory(repo);
-if (!inst) {
-  console.error(`no qt-graphkit-app with the editor link open on ${repo}`);
-  process.exit(1);
-}
+const command = process.argv[3] ?? process.env.GRAPHKIT_CORE ?? "graphkit-core";
+const ready = await startCore(command, repo);
+console.log(ready.already_running ? "graphkit-core already running:" : "graphkit-core started:", ready.pid);
+const inst = forDirectory(repo, runtimeDir(CORE_DIR));
 const link = await LinkClient.connect(inst, "smoke");
-console.log("hello:", link.hello);
+console.log("hello:", { app: link.hello.app, pid: link.hello.pid, work_items_dir: link.hello.work_items_dir });
 const user = await link.tools("user");
 const agent = await link.tools("agent");
 console.log(`${user.length} tools for the user, ${agent.length} for an agent`);
@@ -25,3 +25,6 @@ try {
   console.log("unknown method ->", e.code, e.message);
 }
 link.close();
+const app = forDirectory(repo, runtimeDir(APP_DIR));
+console.log(app ? `qt-graphkit-app open on it: pid ${app.pid}` : "qt-graphkit-app: not open on it");
+console.log("graphkit-core stops by itself about 10 s after its last client leaves.");

@@ -1,8 +1,8 @@
 {
   "name": "qt-graphkit-vscode",
   "displayName": "qt-graphkit",
-  "description": "Work items, materials and the graph of a running qt-graphkit-app, from the repository you have open.",
-  "version": "0.0.6",
+  "description": "Work items and materials of the repository you have open, kept by graphkit-core; the graph in qt-graphkit-app.",
+  "version": "0.0.7",
   "publisher": "resmond",
   "license": "LGPL-2.1-or-later",
   "repository": {
@@ -23,7 +23,7 @@
     "commands": [
       {
         "command": "qtGraphkit.connect",
-        "title": "Connect to qt-graphkit-app",
+        "title": "Connect to graphkit-core",
         "category": "qt-graphkit",
         "icon": "$(plug)"
       },
@@ -152,6 +152,12 @@
           ],
           "default": "preview",
           "description": "How work item versions and Markdown materials open from the Work Items view."
+        },
+        "qtGraphkit.coreCommand": {
+          "type": "string",
+          "default": "graphkit-core",
+          "scope": "machine",
+          "description": "The graphkit-core command that serves this repository's work items. Started with --directory <repository> when none is running; stops by itself once no window uses it. Give the full path if it is not on PATH, e.g. <python environment>/bin/graphkit-core."
         }
       }
     }

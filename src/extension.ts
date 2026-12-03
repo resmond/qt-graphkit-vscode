@@ -1,6 +1,7 @@
 // qt-graphkit for VS Code: the work items and materials of the repository you have open, kept
-// by a running qt-graphkit-app over its editor link. The app keeps the graph, the Python
-// console, scripts and configuration. This extension never writes work item files itself.
+// by graphkit-core, the repository's sidecar, which this extension starts when none runs
+// (qt-graphkit D21). qt-graphkit-app keeps the graph, the Python console, scripts and
+// configuration. This extension never writes work item files itself.
 
 import * as vscode from "vscode";
 import { addSelection, chooseTarget, importFile, pasteClipboard } from "./capture";

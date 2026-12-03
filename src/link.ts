@@ -1,7 +1,9 @@
-// The editor link client: find a running qt-graphkit-app and call it over JSON-RPC.
-// Protocol: qt-graphkit-app docs/editor-link.md (decision D18 in qt-graphkit). No VS Code API
-// here, so the same module can serve tests and other front ends.
+// The editor link client: find a running graphkit-core (the repository's sidecar) or
+// qt-graphkit-app, and call it over JSON-RPC. Protocol: qt-graphkit-app docs/editor-link.md
+// (decisions D18 and D21 in qt-graphkit). No VS Code API here, so the same module can serve tests
+// and other front ends.
 
+import { spawn } from "child_process";
 import { EventEmitter } from "events";
 import * as fs from "fs";
 import * as net from "net";
@@ -9,6 +11,9 @@ import * as os from "os";
 import * as path from "path";
 
 export const PROTOCOL = 1;
+/** Discovery directories: the app's editor link, and the core's sidecar (graphkit-core D21). */
+export const APP_DIR = "qt-graphkit-app";
+export const CORE_DIR = "graphkit-core";
 
 export interface Instance {
   pid: number;
@@ -44,14 +49,73 @@ export class LinkError extends Error {
   }
 }
 
-/** Where running apps write their discovery files (graphkit-core's rpc/discovery.py). */
-export function runtimeDir(): string {
+/** Where running processes write their discovery files (graphkit-core's rpc/discovery.py). */
+export function runtimeDir(name: string = APP_DIR): string {
   const base = process.env.XDG_RUNTIME_DIR;
   if (base) {
-    return path.join(base, "qt-graphkit-app");
+    return path.join(base, name);
   }
   const uid = typeof process.getuid === "function" ? String(process.getuid()) : os.userInfo().username;
-  return path.join(os.tmpdir(), `qt-graphkit-app-${uid}`);
+  return path.join(os.tmpdir(), `${name}-${uid}`);
+}
+
+export interface CoreReady {
+  pid: number;
+  socket: string;
+  work_items_dir: string;
+  already_running: boolean;
+}
+
+/** Start graphkit-core for the repository (or find the one running) and wait until it listens.
+ *  `command` is its executable; it runs in its own process group and stops by itself once its
+ *  last client has gone, so it is not tied to this window. */
+export function startCore(command: string, repository: string, timeoutMs = 20000): Promise<CoreReady> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, ["--directory", repository], {
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    let settled = false;
+    const finish = (fn: () => void): void => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        child.stdout?.removeAllListeners();
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        child.unref();
+        fn();
+      }
+    };
+    const timer = setTimeout(
+      () => finish(() => reject(new Error(`${command} did not report ready within ${timeoutMs / 1000} s`))),
+      timeoutMs,
+    );
+    child.on("error", (e) => finish(() => reject(e)));
+    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => (err += chunk));
+    child.stdout?.setEncoding("utf8").on("data", (chunk: string) => {
+      out += chunk;
+      const end = out.indexOf("\n");
+      if (end < 0) {
+        return;
+      }
+      try {
+        const ready = JSON.parse(out.slice(0, end));
+        if (ready.error) {
+          finish(() => reject(new Error(String(ready.error))));
+        } else {
+          finish(() => resolve(ready as CoreReady));
+        }
+      } catch {
+        finish(() => reject(new Error(`${command} printed: ${out.slice(0, end)}`)));
+      }
+    });
+    child.on("exit", (code) =>
+      finish(() => reject(new Error(`${command} exited (${code}) before it was ready: ${err.trim().split("\n").pop() ?? ""}`))),
+    );
+  });
 }
 
 function alive(pid: number): boolean {
@@ -63,7 +127,7 @@ function alive(pid: number): boolean {
   }
 }
 
-/** The running apps with the link open, newest first. */
+/** The running processes with a link open, newest first (the app's by default). */
 export function instances(dir: string = runtimeDir()): Instance[] {
   let names: string[];
   try {
@@ -94,7 +158,7 @@ export function instances(dir: string = runtimeDir()): Instance[] {
   return found.sort((a, b) => b.mtime - a.mtime).map((f) => f.inst);
 }
 
-/** The running app whose work items directory is `dir` or inside it (a repository). */
+/** The running process whose work items directory is `dir` or inside it (a repository). */
 export function forDirectory(dir: string, runtime: string = runtimeDir()): Instance | undefined {
   const root = path.resolve(dir);
   return instances(runtime).find((inst) => {
@@ -205,7 +269,7 @@ export class LinkClient extends EventEmitter {
 
   private closed(): void {
     for (const p of this.pending.values()) {
-      p.reject(new Error("the app closed the link"));
+      p.reject(new Error("the link was closed"));
     }
     this.pending.clear();
     if (this.listenerCount("close") > 0) {

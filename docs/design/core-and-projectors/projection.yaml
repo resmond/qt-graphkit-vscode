@@ -1,0 +1,104 @@
+# The messages between graphkit-core, the vs-ext shell and ui-srv (proposal B, README.md).
+# Status: proposal for discussion, 2026-12-02.
+# Transport: JSON-RPC 2.0. Core <-> shell over the core's stdio; core <-> ui-srv over the app's
+# existing RPC link (token file, D18). Claude Code reaches the core's tools over MCP.
+
+envelope:
+  every_projection_carries: {version: "the state's version number"}
+  every_event_carries:
+    origin: "vs-ext | ui-srv | claude"
+    version: "the version the event was made against"
+  rules:
+    - No echo. A projector never reports a change that a projection caused.
+    - Stale selection or focus is applied (it is what the person did). A stale edit is applied
+      only if it does not conflict; otherwise the core refuses it and resends the projection.
+    - ui-srv coalesces bursts. Rapid selections send only the last, after about 300 ms of quiet.
+    - Never sent anywhere - mouse movement, hover, zoom, panning, layout changes.
+
+describe:  # core -> shell: what to draw (the shell holds no knowledge of the model)
+  - name: describe.tree
+    params:
+      id: "a panel id: workItems, materials, job"
+      nodes: "[{id, label, description, icon, state: empty|filled|problem, children: [...],
+        actions: [{id, label}]}]"
+    use: the shell replaces the panel's tree
+  - name: describe.form
+    params:
+      node: id
+      fields: "[{key, label, kind, value, choices?, required?, problem?, readonly?}]"
+      actions: "[{id, label, confirm?}]"
+    use: the shell draws the selected node's form in the webview
+  - name: describe.notice
+    params: {level: "info | warning | error", text: text}
+    use: a single line in the panel (core offline, ui-srv not running, changed meanwhile)
+
+shell_events:  # shell -> core
+  - name: events.select
+    params: {panel: id, node: id}
+  - name: events.edit
+    params: {node: id, key: field, value: any}
+  - name: events.action
+    params: {node: id, action: id}
+    note: Save, start a run, open in editor; the core decides what each does
+  - name: events.editor
+    params: {file: "repository-relative path", selection: "{start, end}"}
+    note: what the person is looking at in VS Code (today's editor.focus)
+  - name: events.capture
+    params: {material: "the capture steps' answers"}
+    note: the core writes the material; the extension never writes work item files
+
+present:  # core -> ui-srv: what to show (ui-srv keeps no builder state)
+  - name: present.query
+    params: {query: "cypher or named query", params: object, purpose: text}
+    use: ui-srv runs it through its own Neo4j connection and shows the result
+  - name: present.select
+    params: {ids: [node ids]}
+    use: select and frame nodes; no events.selection comes back for it
+  - name: present.highlight
+    params: {groups: "[{ids, style: target|walk|context|result}]"}
+    use: overlays for a pass's walk, a context pack, a pilot's records
+  - name: present.page
+    params: {name: text, markdown: text}
+    use: the Cypher viewer (today's publish_view)
+  - name: present.input
+    params: {node: id, key: field, kind: "node-id | node-ids", prompt: text}
+    use: >-
+      the next click (or clicks, until Done) fills a field; ui-srv shows the prompt in its status
+      bar - the "editing input device"
+  - name: present.clear
+    params: {}
+
+ui_srv_events:  # ui-srv -> core: only events of note
+  - name: events.selection
+    params: {ids: [node ids]}
+  - name: events.focus
+    params: {id: node id}
+    note: '"graph focus set to id:xxx" goes into recent_events as prompt context'
+  - name: events.input
+    params: {node: id, key: field, ids: [node ids]}
+    note: the answer to present.input; the core applies it as an edit
+  - name: events.query
+    params: {query: text, ok: flag, count: number, error: "text, when not ok"}
+    note: the outcome only, not the rows; the core fetches facts itself when a rule needs them
+  - name: events.action
+    params: {name: "run_query | open_source | expand | ...", target: "ids or text"}
+    note: actions the person takes in the graph that the session should know about
+  - name: events.closing
+    params: {}
+    note: the core hides graph buttons and says once that the graph is not running
+
+facts:  # core -> its own sources, and shell -> core for facts only the shell has
+  - name: facts.git
+    direction: core asks the shell
+    returns: {branch: text, dirty: [paths], head: sha}
+  - name: facts.neo4j
+    direction: inside the core (qt_graphkit.sources)
+    note: the core's own connection; credentials stay in Python
+
+mcp:  # Claude Code -> core
+  tools: >-
+    the existing work item, material, part, job and viewer tools, plus read_session
+    (state, focus, recent_events) and the scan model's edit tools; each goes through the same
+    rules as the person's edits
+  approval: once, in Claude Code; the core does not ask again (initiator host-agent, D18)
+  never: writing the core's files by Edit or Write (the deny rule stays)

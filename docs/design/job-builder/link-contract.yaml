@@ -1,3 +1,5 @@
+# SUPERSEDED in part by ../core-and-projectors/ (proposal B, 2026-12-02): where this puts the
+# draft, writes or rules in the app, they move to graphkit-core instead.
 # What the editor link (qt-graphkit-app docs/editor-link.md) would carry for a job builder in VS
 # Code, if aspects.yaml is decided as proposed. "have" is in the app today; "new" would be added.
 # Status: draft for discussion, 2026-12-03.

@@ -1,8 +1,12 @@
 # The job builder in VS Code: what goes where
 
-**Status:** draft for discussion, 2026-12-03. Nothing here is decided until the questions
-below are answered. **Purpose:** decide which parts of the job builder's UI the VS Code
-extension holds, and which stay in qt-graphkit-app, the graph UI and execution proxy.
+**Status:** partly superseded, 2026-12-02, by proposal B (`../core-and-projectors/`, ADR 0006
+in the programme). Superseded: everything that puts the draft, the writes or the rules in the
+app (the "app" rows of the boundary rule, "What changes in the app", and `link-contract.yaml`).
+These move to graphkit-core, and the app becomes an optional presenter. Still useful: the list
+of aspects in `aspects.yaml`, as a checklist for the scan model, and the native-or-webview
+discussion. **Purpose:** decide which parts of the job builder's UI the VS Code extension holds,
+and which stay in qt-graphkit-app, the graph UI and execution proxy.
 
 The job builder turns a work item into a **job definition**, in eight guided steps, from
 reusable parts in the **parts catalog**. It refines the job through dry runs and pilot runs, then

@@ -1,3 +1,5 @@
+# SUPERSEDED in part by ../core-and-projectors/ (proposal B, 2026-12-02): where this puts the
+# draft, writes or rules in the app, they move to graphkit-core instead.
 # The job builder's design, one aspect at a time, for deciding where each part of its UI lives:
 # the VS Code extension (this repository) or qt-graphkit-app (the graph UI and execution proxy).
 # Read README.md first. Status: draft for discussion, 2026-12-03.

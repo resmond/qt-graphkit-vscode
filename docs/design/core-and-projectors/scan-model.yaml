@@ -1,0 +1,105 @@
+# The hierarchy of an executable scan through the graph (proposal B, README.md).
+# The core holds this model and its rules; the VS Code panel draws it as a tree from describe.*;
+# ui-srv shows its graph-facing parts. Status: proposal for discussion, 2026-12-02.
+#
+# It grows out of qt-graphkit-app job_builder/draft.py (eight steps, one flat draft). The
+# changes: a tree instead of a list of steps, traversal as ordered passes, runs as children of
+# the job, and node ids as a field kind that ui-srv can fill by a click.
+#
+# Field kinds: text, choice, part (a pinned part reference), node-id, node-ids, number, flag,
+# params (name -> value), readonly. "graph" on a node says what ui-srv shows when it is selected.
+
+job:
+  fields:
+    name: {kind: text, required: true}
+    work_item: {kind: readonly, from: "the open work item and its latest iteration"}
+  children: [intent, selection, traversal, context, task, runs]
+  rules:
+    - A job can be saved only when intent, selection and task have no problems.
+    - Saving writes a job part and a new iteration of the work item that links it (save_job,
+      unchanged); only the person can save.
+    - Every part reference is pinned (name@v<n>-<hex>), so a saved job always means the same
+      parts.
+
+nodes:
+  intent:
+    fields:
+      summary: {kind: readonly, from: "the charter's intent and the iteration's current plan"}
+    rules:
+      - Read-only here; it changes by a new iteration or a revised charter.
+
+  selection:
+    fields:
+      source_query: {kind: choice, from: "the source's named queries (describe_view)"}
+      params: {kind: params, from: "the chosen named query's parameters"}
+      query: {kind: part, part_kind: query, note: "a Cypher query part instead of a named query"}
+      parameter_set: {kind: part, part_kind: parameter-set}
+      sample: {kind: node-ids, from: "ui-srv selection or a typed id", note: "targets to try"}
+    graph: show the query's result; selected nodes become the sample
+    rules:
+      - Exactly one of source_query and query.
+      - Every parameter the query needs has a value (from params or the parameter set).
+      - A sample is optional; if empty, the pilot picks the first targets.
+
+  traversal:
+    fields:
+      plan: {kind: part, part_kind: traversal-plan, note: "or none: each target alone"}
+    children: [pass]
+    rules:
+      - Passes run in order; each starts from the nodes the previous one reached.
+      - A plan part, when pinned, supplies the passes; editing a pass makes a new plan version.
+  pass:
+    fields:
+      direction: {kind: choice, values: [up, down, both]}
+      edge: {kind: choice, from: "the source's relationship types"}
+      depth: {kind: number, min: 1, max: 5}
+      stop_at: {kind: node-ids, note: "optional; ui-srv clicks fill it"}
+    graph: show the walk from the first sample target
+    rules:
+      - Depth times the source's fan-out gives an estimate; above a limit the pass shows a
+        problem and asks for a smaller depth or a stop.
+
+  context:
+    fields:
+      policy: {kind: part, part_kind: context-policy}
+      budget_tokens: {kind: number, min: 1000}
+    graph: highlight what one target's context would include
+    rules:
+      - The estimated pack fits the budget; otherwise a problem names the largest item.
+
+  task:
+    fields:
+      prompt: {kind: part, part_kind: prompt, required: true}
+      output_schema: {kind: part, part_kind: output-schema, required: true}
+      thinking: {kind: flag}
+      max_tokens: {kind: number}
+    rules:
+      - The prompt names every field the output schema requires.
+
+  runs:
+    children: [dry_run, pilot]
+    rules:
+      - Runs wait for codegraph's job runner (its brief items 1, 2 and 13); until then the
+        nodes show that and stay empty.
+  dry_run:
+    fields:
+      plan: {kind: readonly, from: "codegraph's plan preview: targets, steps, estimated time"}
+    rules:
+      - No model runs; anyone may start it, Claude included.
+  pilot:
+    fields:
+      targets: {kind: node-ids, note: "3 to 5; ui-srv clicks fill it"}
+      records: {kind: readonly, from: "the run's records"}
+    graph: show the targets, then each record on its node
+    rules:
+      - A few targets may run without asking (decided 2026-12-02); a sweep is the person's,
+        after a confirmation that shows the expected time.
+
+node_state:
+  values: [empty, filled, problem]
+  rule: Every change, by anyone, recomputes every node's state before the projection is sent.
+
+questions:
+  - Do traversal passes belong here now, or after codegraph's runner defines them?
+  - Should a job hold several selections (a union), or is one enough?
+  - Should runs live under the job (as here) or under the work item, beside its iterations?

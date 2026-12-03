@@ -1,0 +1,98 @@
+# What moves into graphkit-core, and what stays in each host (proposal B, README.md).
+# Status: proposal for discussion, 2026-12-02.
+# All "moves" modules exist today and have no Qt; import-linter contracts already enforce that
+# in qt-graphkit-app's pyproject.toml.
+
+core:
+  from_qt_graphkit:
+    - module: qt_graphkit.model
+      what: the graph model, types and layout (no Qt)
+    - module: qt_graphkit.sources
+      what: sources (Neo4j, mapping file, memory, explore) and the presets
+  from_qt_graphkit_app:
+    - module: versioned
+      what: immutable versioned files (v<n>-<hex>)
+    - module: work_items.store
+      what: charters and iterations; their layout and parsing
+    - module: work_items.materials
+      what: materials, labels, types, provenance
+    - module: work_items.tools
+      what: the work item and material tools
+    - module: job_builder.draft
+      what: the draft, its steps and their state, save_job
+      change: becomes the scan model (scan-model.yaml); the draft lives in the session
+    - module: job_builder.parts
+      what: the parts catalog and pinned references
+    - module: job_builder.tools
+      what: the builder's tools
+    - module: viewer.model
+      what: Cypher viewer pages, their versions and events
+    - module: viewer.tools
+      what: publish_view and read_view
+    - module: rpc.protocol
+      what: the dispatcher, initiators and approval rule
+    - module: rpc.discovery
+      what: token files and finding a running process
+    - module: rpc.mcp
+      what: the MCP server for Claude Code
+      change: it serves the core's own registry instead of bridging to the app
+    - module: rpc.focus
+      what: the editor focus
+    - module: tool_profiles
+      what: which tools each initiator sees
+    - module: settings.store
+      what: settings without Qt (connection profiles among them)
+    - module: settings.keys
+      what: key storage (credentials stay in Python)
+    - module: state
+      what: the last source and similar small state
+    - module: chat (registry, backends, tools)
+      what: the tool registry and model backends that need no window
+      note: only the Qt-free parts; chat/widget.py stays in the app
+  new:
+    - name: session
+      what: >-
+        the in-memory working state: open work item, open job and its scan, the focus,
+        recent_events, and a version number that every change increments
+    - name: rules
+      what: >-
+        validation, defaults and each node's state (empty, filled, problem), run on every
+        change, whoever made it
+    - name: describe
+      what: >-
+        turns the session into tree and form descriptions (projection.yaml describe.*); the only
+        place that knows what the panel shows
+    - name: presenter_link
+      what: >-
+        sends present.* to ui-srv when it runs, receives events.*, coalesces bursts and drops
+        echoes
+    - name: sidecar
+      what: >-
+        the process entry point: stdio RPC to the extension, MCP to Claude Code, one session per
+        repository, and a clean shutdown when the extension stops
+
+stays:
+  qt_graphkit_app:  # ui-srv
+    - main.py: the window, docks and menus
+    - widgets: work_items/widget.py, materials_widget.py, job_builder/widget.py, viewer/widget.py,
+        chat/widget.py, settings/dialog.py
+    - preview.py and appearance.py
+    - the Python console and example scripts
+    - claude_chat and local_llm: models the app itself runs; the app's approval dialog stays for them
+    - new: a present.* handler and an events.* sender, over the existing RPC server
+  qt_graphkit_vscode:  # vs-ext shell
+    - starting, watching and stopping the core
+    - a generic renderer for the core's trees and forms
+    - capture.ts: the capture steps, sent to the core as events (no files written)
+    - git facts: branch, dirty files, the file and selection in the editor
+    - file decorations (the red dot) and opening files in editors
+    - removed: rules in workItems.ts (category folders, name shortening) move into the core's
+        describe step
+
+rules_for_the_split:
+  - The core imports nothing from Qt, VS Code or any UI module (import-linter contract).
+  - A host may format what the core sends (themes, icons, fonts), but it never decides what is
+    valid or what to show.
+  - Moves happen without copying. When a module moves, the app imports it from the core in the
+    same change.
+  - Behaviour does not change in B1; tests move with their modules.

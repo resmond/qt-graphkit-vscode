@@ -1,0 +1,83 @@
+# What the editor link (qt-graphkit-app docs/editor-link.md) would carry for a job builder in VS
+# Code, if aspects.yaml is decided as proposed. "have" is in the app today; "new" would be added.
+# Status: draft for discussion, 2026-12-03.
+#
+# initiator (D18): user = the person in VS Code (every tool, no approval); host-agent = Claude
+# Code through the MCP bridge (Claude's profile, approved in Claude Code); agent = another model.
+
+tools:
+  have:
+    - name: list_parts
+      use: the Parts tree; pickers in each step
+    - name: read_part
+      use: a part's notes and spec (hover, "Edit as new version")
+    - name: save_part
+      use: saving an edited part as a new version
+      note: Claude needs approval; the person does not
+    - name: read_job_draft
+      use: the panel renders the draft; Claude reads it
+      change: offered whenever a draft is open, not only while the Qt builder window has one
+    - name: fill_job_step
+      use: the person's edits (as user) and Claude's (as host-agent)
+      change: as above
+    - name: describe_view
+      use: the source's named queries and their parameters, for the selection form
+    - name: query
+      use: the "Preview in graph" button, for a named query
+    - name: list_work_items
+      use: the Jobs node under each work item (with list_parts kind job)
+    - name: editor_focus
+      use: the builder's current step and job, so "help with this step" works in Claude Code
+
+  new:
+    - name: open_job_draft
+      args: {work_item: id, iteration: "v<n>-<hex> (default: latest)", job: "name@version (optional: reopen)"}
+      returns: the draft, as read_job_draft
+      who: user and host-agent
+      note: replaces "Open in job builder" in the Qt window
+    - name: close_job_draft
+      args: {work_item: id}
+      who: user
+    - name: save_job
+      args: {work_item: id, notes: text}
+      returns: {job: "name@version", iteration: "v<n>-<hex>"}
+      who: user only (USER_ONLY_GROUPS, like import_material)
+      note: today's save_job in draft.py, unchanged
+    - name: dry_run
+      args: {work_item: id}
+      returns: codegraph's plan preview (JSON)
+      who: user and host-agent (no model runs, decided 2026-12-02)
+      waits_for: codegraph brief item 13
+    - name: pilot_run
+      args: {work_item: id, targets: [node ids]}
+      returns: a run id; records arrive by notification
+      who: user and host-agent (a few targets may run without asking, decided 2026-12-02)
+      waits_for: codegraph brief item 1
+    - name: queue_sweep
+      args: {work_item: id}
+      who: user only, after a confirmation that shows the expected time
+
+host_methods:
+  have:
+    - name: editor.focus
+      use: also carries {job, step} while the builder panel is open
+    - name: view.show
+      use: show the pilot's targets or a result's nodes
+    - name: window.raise
+      use: bring the graph to the front for a preview
+  new: []
+
+notifications:  # from the app; the panel refreshes on them
+  have:
+    - name: workItems.changed
+      use: a saved job adds an iteration; the tree refreshes
+  new:
+    - name: jobDraft.changed
+      params: {work_item: id, step: key, by: "user | host-agent | agent"}
+      use: the panel shows Claude's changes as they happen
+    - name: parts.changed
+      params: {kind: kind, name: name}
+      use: the Parts tree refreshes after save_part
+    - name: run.progress
+      params: {run: id, done: n, of: n, eta_seconds: n}
+      use: progress in VS Code while the app runs a pilot or a sweep

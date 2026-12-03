@@ -1,0 +1,364 @@
+# The job builder's design, one aspect at a time, for deciding where each part of its UI lives:
+# the VS Code extension (this repository) or qt-graphkit-app (the graph UI and execution proxy).
+# Read README.md first. Status: draft for discussion, 2026-12-03.
+#
+# Each aspect:
+#   id, title
+#   prototype:  what the Python prototype in qt-graphkit-app does today, and where
+#                (job_builder/widget.py is the Qt window; draft.py, parts.py, tools.py have no Qt)
+#   needs:      what it depends on: files, graph (the view), source (Neo4j or another source),
+#                runner (codegraph's job runner), model (an LLM), person (a decision or a click)
+#   ui:         the kind of UI it is: form, list, text, table, graph, confirm
+#   proposed:   vscode | app | split | decide-after-cypher (tomorrow's deep dive decides)
+#   why:        the reason, in one or two lines
+#   vscode:     what the extension would do (when it does anything)
+#   app:        what the app would do (when it does anything)
+#   questions:  what to decide in discussion
+
+aspects:
+
+  # ---- entering the builder ---------------------------------------------------------------
+  - id: entry
+    title: Opening the builder on a work item
+    prototype: >
+      Work items window > Open in job builder, on the selected version. The builder links the
+      job to that version; a version that links a job reopens it.
+    needs: [files]
+    ui: list
+    proposed: vscode
+    why: The work item tree is in VS Code now; starting from it keeps one place to begin.
+    vscode: >
+      Context menu on a work item (or its latest iteration): "Open in Job Builder". Opens the
+      builder panel on that work item.
+    app: Holds the draft (see draft-state) once opened.
+    questions:
+      - Link the job to the charter, the latest iteration, or the iteration it was opened on?
+        (Saving writes a new iteration that links the job, so the iteration opened on is
+        today's answer.)
+
+  - id: saved-jobs
+    title: Reopening a saved job definition
+    prototype: >
+      A "Saved job" picker (name and version) and Open. Saving continues from the version
+      opened (based_on).
+    needs: [files]
+    ui: list
+    proposed: vscode
+    why: Saved jobs are files beside the work item (jobs/job/<name>/v<n>-<hex>.yaml).
+    vscode: >
+      A "Jobs" node under each work item in the Work Items tree (beside Charter, Iterations,
+      Materials), each job with its versions; Open in Job Builder from there.
+    app: list_parts(kind=job) already lists them.
+    questions: []
+
+  # ---- the steps ---------------------------------------------------------------------------
+  - id: steps
+    title: The eight steps and their state
+    prototype: >
+      A list on the left: Intent, Selection, Traversal plan, Context policy, Task, Dry run,
+      Pilot run, Save and execute, each marked + (ready) or - (missing, with why). The middle
+      shows the current step's panel.
+    needs: [person]
+    ui: list
+    proposed: vscode
+    why: >
+      It is navigation and form state; VS Code is where the person works. The state comes from
+      the draft (step_state), which stays one shared model.
+    vscode: >
+      The builder panel's left column (or a tree view): the steps with their marks; selecting
+      one shows its form.
+    app: read_job_draft gives each step's state.
+    questions:
+      - A webview panel (one rich page) or native VS Code parts (a tree for the steps, quick
+        picks, editors)? See README, "How the VS Code side could be built".
+
+  - id: intent
+    title: "Step 1: Intent"
+    prototype: The work item version's body, read only.
+    needs: [files]
+    ui: text
+    proposed: vscode
+    why: The charter and iteration already open in Markdown preview in VS Code.
+    vscode: Show the charter's intent and the latest iteration's plan (or a link to open them).
+    app: nothing
+    questions: []
+
+  - id: selection-source-query
+    title: "Step 2: Selection by a named query of the source"
+    prototype: >
+      A drop-down of the open source's named queries, a field per parameter, and "Preview in
+      the view", which runs the query in the graph view now.
+    needs: [source, graph]
+    ui: form
+    proposed: split
+    why: The form is a form; running it and showing the targets is the graph's.
+    vscode: The query drop-down and parameter fields; a "Preview in graph" button.
+    app: >
+      Gives the named queries (describe_view), runs the preview (query tool) and shows the
+      targets in the view, with their count.
+    questions:
+      - Should the preview also report back (count, first targets) so the panel shows it
+        without looking at the app?
+
+  - id: selection-query-part
+    title: "Step 2: Selection by a query part (Cypher)"
+    prototype: >
+      A part picker (query parts, pinned to a version) with its notes; the trial run waits for
+      codegraph's runner.
+    needs: [files, source, graph, model]
+    ui: text
+    proposed: decide-after-cypher
+    why: >
+      This is tomorrow's deep dive: Claude authoring Cypher with the schema, the Cypher viewer
+      and the graph. Where the query part is written and tried depends on what that shows.
+    vscode: At least the picker, and the part file in an editor.
+    app: >
+      The Cypher viewer (Claude's pages, the person's edited Cypher), schema tools, trial runs
+      with the targets highlighted in the view.
+    questions:
+      - Does a query part get written in the Cypher viewer and saved from there, or in a VS
+        Code editor on the part's YAML?
+      - Do trial runs need codegraph's runner, or can the app run read-only Cypher itself with
+        a row limit and a timeout?
+
+  - id: parameter-set
+    title: "Step 2: Parameter set"
+    prototype: A part picker for parameter-set parts.
+    needs: [files]
+    ui: form
+    proposed: vscode
+    why: A pick from files, with their notes.
+    vscode: Quick pick or drop-down of parameter sets, pinned version, notes shown.
+    app: nothing beyond the catalog
+    questions: []
+
+  - id: traversal
+    title: "Step 3: Traversal plan"
+    prototype: >
+      A part picker and a note (edge, direction, order and passes). The preview of the walk
+      waits for codegraph.
+    needs: [files, graph, runner]
+    ui: form
+    proposed: split
+    why: Choosing is a form; seeing the walk is the graph's.
+    vscode: The picker and the part's notes; the part file in an editor.
+    app: Later, the walk drawn in the graph view (needs codegraph's brief item 12).
+    questions:
+      - Is a traversal plan written by hand (YAML in an editor), by Claude, or drawn in the
+        graph (pick an edge type and a direction on a node)?
+
+  - id: context
+    title: "Step 4: Context policy"
+    prototype: >
+      A part picker and a note (pinned parts, a window graded by distance, a token budget). The
+      pack preview waits for codegraph.
+    needs: [files, runner]
+    ui: form
+    proposed: split
+    why: The policy is a file; a pack preview is text (what one target's prompt would hold).
+    vscode: >
+      The picker; the pack preview opened as a read-only document (one target's pack, with its
+      token count).
+    app: Asks codegraph for the pack and hands back the text (brief items 2-3).
+    questions:
+      - Which target does the pack preview use, the first selected or one the person picks in
+        the graph?
+
+  - id: task
+    title: "Step 5: Task"
+    prototype: >
+      Part pickers for the prompt and the output schema; a Thinking checkbox; max tokens per
+      answer.
+    needs: [files]
+    ui: form
+    proposed: vscode
+    why: Prompts and schemas are text and YAML files, which VS Code edits, diffs and versions best.
+    vscode: >
+      The pickers, Thinking, max tokens; "Edit as new version" opens the part in an editor and
+      saves it through save_part.
+    app: Writes the part version (save_part).
+    questions: []
+
+  - id: dry-run
+    title: "Step 6: Dry run"
+    prototype: A disabled button (waits for codegraph's runner, brief item 13).
+    needs: [runner]
+    ui: table
+    proposed: split
+    why: It runs through the app (the client for codegraph's CLI); what it reports is a table.
+    vscode: >
+      The plan preview: step order, each pack's size, prompt cache reuse, expected time;
+      two dry runs side by side.
+    app: Runs codegraph's dry run and returns its JSON.
+    questions:
+      - Side by side in a webview table, or as two Markdown documents in a diff editor?
+
+  - id: pilot-run
+    title: "Step 7: Pilot run"
+    prototype: A disabled button (waits for codegraph's runner, brief item 1).
+    needs: [runner, model, graph]
+    ui: graph
+    proposed: split
+    why: >
+      It runs a model (the local LLM server) through the app; results belong on the graph, and
+      the person reviews records as text.
+    vscode: Pick 3-5 targets (or take the graph's selection), start it, review the records.
+    app: Runs it, shows progress, overlays the results on the graph (decision d6).
+    questions:
+      - Where does progress show, in the app's status bar, a VS Code progress notification, or
+        both?
+
+  - id: save
+    title: "Step 8: Save"
+    prototype: >
+      A summary of the draft, Notes, and "Save job definition": a job part beside the work item
+      and a new iteration of the work item that links it. Saving is the person's button only.
+    needs: [files, person]
+    ui: form
+    proposed: vscode
+    why: The summary and notes are text; the button is the person's.
+    vscode: The summary, notes and Save button.
+    app: >
+      Writes the job part and the iteration (as today's save_job). Needs a user-only tool or a
+      host method, since no model may save a job.
+    questions:
+      - A user-only tool (like import_material) or a host method (jobBuilder.save)?
+
+  - id: execute
+    title: "Step 8: Run now, or queue a sweep"
+    prototype: Disabled buttons (wait for the runner).
+    needs: [runner, model, person]
+    ui: confirm
+    proposed: split
+    why: >
+      The decision is the person's, where they are; the run is the app's. A sweep is always
+      confirmed with its expected time (decided 2026-12-02).
+    vscode: The buttons and the confirmation with the expected time.
+    app: Runs it now, or queues it for the night run (codegraph's night queue).
+    questions: []
+
+  # ---- the parts catalog --------------------------------------------------------------------
+  - id: catalog
+    title: Browsing the parts catalog
+    prototype: >
+      A pane by kind, each part with its origin (work item, project, shared) and versions;
+      selecting one shows its notes; "Use in this step" puts it in the current step.
+    needs: [files]
+    ui: list
+    proposed: vscode
+    why: Parts are files in the repository (and a shared directory); a tree view reads them well.
+    vscode: >
+      A "Parts" tree view: kinds, parts (with origin), versions; hover for notes; click opens
+      the file; "Use in Job Builder" fills the current step.
+    app: list_parts and read_part (the search path, nearest first, and ties after merges).
+    questions:
+      - Read the part files directly in the extension, or always through the app's tools?
+        (Reading directly is faster; the tools keep one interpretation of the search path.)
+
+  - id: part-versions
+    title: Pinning and editing parts
+    prototype: >
+      Every reference is pinned (name@v2-a91b); a bare name takes the latest now. A new version
+      is saved through save_part (Claude: with approval).
+    needs: [files, person]
+    ui: text
+    proposed: vscode
+    why: Editing YAML and seeing diffs between versions is what VS Code is for.
+    vscode: >
+      "Edit as new version": the latest version opened as an untitled copy; saving it calls
+      save_part; "Compare with previous" opens a diff.
+    app: Writes the new version file (the format and the versioning stay in one place).
+    questions: []
+
+  # ---- Claude and the shared draft ----------------------------------------------------------
+  - id: draft-state
+    title: Where the draft lives
+    prototype: >
+      In the app's memory, in the builder window (JobDraft). Claude reads it (read_job_draft)
+      and fills a step (fill_job_step, no approval: only the window changes). The draft tools
+      are offered only while the builder window has a work item open.
+    needs: [person, model]
+    ui: form
+    proposed: app
+    why: >
+      One draft that the panel, Claude (through the MCP bridge) and the app's tools all see.
+      The model already has no Qt (draft.py), so it moves to graphkit-core unchanged.
+    vscode: >
+      Renders the draft; sends the person's changes (fill_job_step as user); refreshes on a
+      jobDraft.changed notification.
+    app: >
+      Holds the open draft per work item, independent of any window; notifies on every change;
+      keeps a scratch copy so a restart does not lose it.
+    questions:
+      - One open draft at a time, or one per work item?
+      - A scratch file (out of git, beside the work item) so the draft also survives an app
+        restart?
+
+  - id: ask-claude
+    title: Asking Claude about a step
+    prototype: >
+      "Ask Claude about this step" puts a prompt in the app's chat box: the draft so far and
+      the step's question (QUESTIONS in draft.py).
+    needs: [model, person]
+    ui: text
+    proposed: vscode
+    why: Claude is the Claude Code session now, beside the panel.
+    vscode: >
+      The step's question becomes the editor focus (editor.focus with the step and the job), so
+      "help with this step" in Claude Code finds it; or the prompt is copied for pasting.
+    app: editor_focus carries it; read_job_draft gives the rest.
+    questions:
+      - Is there a way to hand a prompt to the Claude Code panel directly, or is the focus plus
+        a short phrase enough?
+
+  - id: claude-fills
+    title: Claude filling in steps
+    prototype: >
+      fill_job_step(step, values): checks the values (pinned parts, the source's named queries
+      and their parameters) and changes the draft; the window shows it at once.
+    needs: [model]
+    ui: form
+    proposed: app
+    why: The checks and the draft are the app's; the panel only shows the result.
+    vscode: Shows the change (a highlight on the changed fields would help).
+    app: As today, once the draft tools no longer depend on the builder window.
+    questions: []
+
+  # ---- around the builder -------------------------------------------------------------------
+  - id: cypher-viewer
+    title: The Cypher viewer, while building
+    prototype: >
+      A panel in the app: pages Claude publishes (publish_view), formatted or as Cypher text the
+      person edits; read_view gives Claude the edits and graph events.
+    needs: [model, graph]
+    ui: text
+    proposed: decide-after-cypher
+    why: It sits next to the graph on purpose; whether it also shows in VS Code is tomorrow's.
+    vscode: Possibly open the same page (its version file) in Markdown preview.
+    app: As today.
+    questions:
+      - One presenter (the app's), or the page shown in both?
+
+  - id: results
+    title: Results collections
+    prototype: Not built (decision d6, an overlay in the graph view).
+    needs: [runner, graph, files]
+    ui: graph
+    proposed: split
+    why: Results are about nodes (the graph's) and are records with provenance (text).
+    vscode: A list of runs and their records; open a record.
+    app: The overlay on the graph; selecting a node shows its result.
+    questions: []
+
+  - id: old-window
+    title: The Qt builder window itself
+    prototype: job_builder/widget.py (609 lines), a dock in the app.
+    needs: []
+    ui: form
+    proposed: app
+    why: >
+      Turned off like the Work items panel once the VS Code panel works (kept for the
+      standalone app, archived later if unused).
+    vscode: nothing
+    app: Hidden by default (classic_panels).
+    questions: []

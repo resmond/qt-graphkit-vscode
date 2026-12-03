@@ -41,7 +41,7 @@ nodes:
       - Every parameter the query needs has a value (from params or the parameter set).
       - A sample is optional; if empty, the pilot picks the first targets.
 
-  traversal:
+  traversal:  # provisional until codegraph's job definition schema (decided 2026-12-02)
     fields:
       plan: {kind: part, part_kind: traversal-plan, note: "or none: each target alone"}
     children: [pass]
@@ -100,6 +100,5 @@ node_state:
   rule: Every change, by anyone, recomputes every node's state before the projection is sent.
 
 questions:
-  - Do traversal passes belong here now, or after codegraph's runner defines them?
   - Should a job hold several selections (a union), or is one enough?
   - Should runs live under the job (as here) or under the work item, beside its iterations?

@@ -194,15 +194,39 @@ used on its own.
 | `scan-model.yaml` | The hierarchy of an executable scan, its nodes, fields and rules |
 | `projection.yaml` | The messages: `describe.*` (core → shell), `present.*` (core → ui-srv), `events.*` (back), `facts.*`; origin and version rules |
 
-## Questions for the discussion
+## Decided, 2026-12-02
 
-1. **Session scope:** is one core per repository right, or one per VS Code window?
-2. **Neo4j:** should the core always read facts itself, or ask ui-srv when it runs? The
-   proposal says the core reads them itself, so it works without ui-srv.
-3. **The renderer:** should it be a webview with a generic form, or native tree views plus
-   quick picks? The proposal says native trees for the hierarchy and one webview for the
-   selected node's form.
-4. **Traversal passes:** do they belong in the scan model now, or after codegraph's runner
-   defines them?
-5. **The Cypher viewer:** after tomorrow's deep dive, is it a ui-srv panel, a VS Code preview of
-   the same page, or both?
+1. **Session scope:** one core per repository. The first VS Code window starts it, and later
+   windows on the same repository attach to it through the token file (so the core also listens
+   on a local socket, not only stdio). It stops when the last window leaves. One core keeps one
+   writer per `.work-items`.
+2. **Neo4j:** the core reads the facts its rules need itself, through `qt_graphkit.sources`:
+   named queries, relationship types, counts and node ids. ui-srv runs every query it shows.
+   So the builder works without ui-srv. The two connections share one profile, and the password
+   stays in the Python keyring.
+3. **The renderer:** a native tree view for the hierarchy, and one webview for the selected
+   node's form, drawn from `describe.form`. Quick picks serve nodes with a single field until the
+   first node with several fields (a traversal pass) needs the webview.
+4. **Traversal passes:** modelled now, marked provisional. codegraph owns the final schema (its
+   brief item 3), and the core passes the spec through as it does for parts.
+
+## Open
+
+5. **The Cypher viewer** (deep dive, 2026-12-03): is it a ui-srv panel, a VS Code preview of the
+   same page, or both? The pages already live in graphkit-core, so any host can show them.
+
+   **An idea to weigh there: the viewer as a display server, as in the X Window System.** The
+   usual roles are reversed:
+   - The viewer, a webview in VS Code, ui-srv or a browser, is the *server*. It owns a library of
+     templates (pages, forms, tables, graph overlays) and renders them.
+   - The core and Claude are its *clients*. They send content and template names, never markup.
+
+   Several viewers could serve one core at once, and a new template would appear in every host
+   together. `describe.*` and `present.*` are already declarative, so they could become that
+   display protocol.
+
+   X's lessons to keep in mind:
+   - Keep messages declarative, not drawing calls, so the protocol does not get chatty.
+   - Keep the viewers stateless. The core holds the state and replays it when a viewer
+     reconnects.
+   - Lock the webview down with a content security policy.

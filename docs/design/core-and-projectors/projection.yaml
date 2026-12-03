@@ -24,10 +24,17 @@ describe:  # core -> shell: what to draw (the shell holds no knowledge of the mo
     use: the shell replaces the panel's tree
   - name: describe.form
     params:
+      form: "a form id: capture, target (B3); node forms come with B4"
+      facts: "what only the shell knows, e.g. {source, name, lines}"
       node: id
       fields: "[{key, label, kind, value, choices?, required?, problem?, readonly?}]"
       actions: "[{id, label, confirm?}]"
     use: the shell draws the selected node's form in the webview
+  - name: describe.changed
+    params: {panels: [ids], version: number}
+    use: >-
+      a notification on every write or new target; the shell asks describe.tree again
+      (built in B3, D22)
   - name: describe.notice
     params: {level: "info | warning | error", text: text}
     use: a single line in the panel (core offline, ui-srv not running, changed meanwhile)
@@ -43,9 +50,15 @@ shell_events:  # shell -> core
   - name: events.editor
     params: {file: "repository-relative path", selection: "{start, end}"}
     note: what the person is looking at in VS Code (today's editor.focus)
-  - name: events.capture
-    params: {material: "the capture steps' answers"}
-    note: the core writes the material; the extension never writes work item files
+  - name: events.submit
+    params: {form: id, values: object, context: "the form's context, sent back", payload: object}
+    note: >-
+      replaces events.capture (B3, D22): the core checks the values and does what the form is
+      for, e.g. writes the material through add_material; the extension never writes work item
+      files
+  - name: session.state
+    params: {}
+    note: a request, not an event - the version and the target work item (B3, D22)
 
 present:  # core -> ui-srv: what to show (ui-srv keeps no builder state)
   - name: present.query

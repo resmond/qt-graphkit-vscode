@@ -4,7 +4,7 @@
 // the focus also goes to qt-graphkit-app while it is open, for its own chat.
 
 import * as vscode from "vscode";
-import { APP_DIR, CORE_DIR, forDirectory, LinkClient, runtimeDir, startCore } from "./link";
+import { CORE_DIR, forDirectory, LinkClient, runtimeDir, startCore } from "./link";
 
 /** The methods this extension needs from graphkit-core (B3); an older core lacks them. */
 const NEEDS = ["describe.tree", "describe.form", "events.select", "events.action", "events.submit", "session.state"];
@@ -13,7 +13,8 @@ const OLD_TARGET = "qtGraphkit.target";
 
 export class Session implements vscode.Disposable {
   private link: LinkClient | undefined;
-  private app: LinkClient | undefined; // qt-graphkit-app, for the focus only
+  /** qt-graphkit-app is open and the core presents to it (session.state graph, B5). */
+  graph = false;
   private starting: Promise<void> | undefined;
   /** Why the last connect failed, for the Work Items view. */
   lastError = "";
@@ -36,7 +37,6 @@ export class Session implements vscode.Disposable {
 
   dispose(): void {
     this.link?.close();
-    this.app?.close();
     this.status.dispose();
     this.log.dispose();
     this.changed.dispose();
@@ -52,9 +52,10 @@ export class Session implements vscode.Disposable {
       return;
     }
     try {
-      const st = (await this.link.call("session.state")) as { target: string | null; target_title: string };
+      const st = (await this.link.call("session.state")) as { target: string | null; target_title: string; graph?: boolean };
       this.target = st.target ?? undefined;
       this.targetTitle = st.target_title;
+      this.graph = st.graph === true;
     } catch (e) {
       this.log.appendLine(`session.state: ${(e as Error).message}`);
     }
@@ -228,50 +229,18 @@ export class Session implements vscode.Disposable {
     return (await link.call(method, params)) as T;
   }
 
-  /** A row was selected: the core makes it the editor focus (the editor_focus tool), and
-   *  qt-graphkit-app hears it too while it is open (its own chat asks it). Only an open link:
-   *  a selection never starts the core. */
+  /** A row was selected: the core makes it the editor focus (the editor_focus tool) and,
+   *  with qt-graphkit-app open, passes it on and shows the row's part of the job in the graph
+   *  (B5). Only an open link: a selection never starts the core. */
   async select(panel: string, node: string): Promise<void> {
     if (!this.link) {
       return;
     }
-    let focus: Record<string, string> = {};
     try {
-      focus = ((await this.link.call("events.select", { panel, node })) as { focus: Record<string, string> }).focus;
+      await this.link.call("events.select", { panel, node });
     } catch (e) {
       this.log.appendLine(`events.select: ${(e as Error).message}`);
-      return;
     }
-    const app = await this.appLink();
-    if (app && ((app.hello.methods as string[] | undefined) ?? []).includes("editor.focus")) {
-      try {
-        await app.call("editor.focus", focus);
-      } catch (e) {
-        this.log.appendLine(`editor.focus (app): ${(e as Error).message}`);
-      }
-    }
-  }
-
-  /** qt-graphkit-app's link when it is open on the repository; never a message. */
-  private async appLink(): Promise<LinkClient | undefined> {
-    const repo = this.repository();
-    const inst = repo ? forDirectory(repo, runtimeDir(APP_DIR)) : undefined;
-    if (!inst) {
-      this.app?.close();
-      this.app = undefined;
-      return undefined;
-    }
-    if (this.app && this.app.instance.pid === inst.pid) {
-      return this.app;
-    }
-    this.app?.close();
-    try {
-      this.app = await LinkClient.connect(inst);
-      this.app.on("close", () => (this.app = undefined));
-    } catch {
-      this.app = undefined;
-    }
-    return this.app;
   }
 
   private dropped(): void {
@@ -287,7 +256,8 @@ export class Session implements vscode.Disposable {
     const target = this.target ? `\nNew materials go to: ${this.targetTitle || this.target}` : "";
     if (this.link) {
       this.status.text = "$(type-hierarchy) graphkit";
-      this.status.tooltip = `Connected to graphkit-core (pid ${this.link.instance.pid})\n${String(this.link.hello.work_items_dir)}${target}`;
+      this.status.tooltip = `Connected to graphkit-core (pid ${this.link.instance.pid})\n${String(this.link.hello.work_items_dir)}${target}` +
+        (this.graph ? "\nqt-graphkit-app is open: the core shows the job in its graph" : "");
     } else {
       this.status.text = "$(debug-disconnect) graphkit";
       this.status.tooltip = "Not connected: click to start or connect to graphkit-core for this repository";

@@ -68,6 +68,12 @@ shell_events:  # shell -> core
     note: a request, not an event - the version and the target work item (B3, D22)
 
 present:  # core -> ui-srv: what to show (ui-srv keeps no builder state)
+  # B5 (2026-12-03): the core connects to the app's editor link as a client, found by its
+  # discovery file; present.* are requests on it. ui-srv's events.* are notifications on the
+  # same link. Built: present.query {source, query, params, purpose}, present.select,
+  # present.input {node, key, kind, prompt}, present.clear; events.selection {ids, source},
+  # events.input, events.query {query, ok, error}, events.closing. Not yet: present.highlight,
+  # present.page, events.focus from the app.
   - name: present.query
     params: {query: "cypher or named query", params: object, purpose: text}
     use: ui-srv runs it through its own Neo4j connection and shows the result

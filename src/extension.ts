@@ -17,6 +17,8 @@ export function activate(ctx: vscode.ExtensionContext): void {
   const tree = vscode.window.createTreeView("qtGraphkit.workItems", { treeDataProvider: view, showCollapseAll: true });
   const builder = new DescribedTree(session, "builder");
   const builderTree = vscode.window.createTreeView("qtGraphkit.builder", { treeDataProvider: builder });
+  // the builder says when the graph is there to show its nodes and fill node ids (B5)
+  const graphShown = () => (builderTree.description = session.graph ? "graph open" : "");
   const formView = new FormView(session);
   builder.formView = formView;
   // a command on a row goes to the view that drew it (from a menu), else the focused view's selection
@@ -32,6 +34,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
     session,
     tree,
     builderTree,
+    session.onChanged(graphShown),
     formView,
     vscode.window.registerWebviewViewProvider(FormView.id, formView),
     tree.onDidChangeSelection((e) => void view.select(e.selection[0])),

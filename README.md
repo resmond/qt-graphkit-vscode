@@ -51,8 +51,15 @@ and Claude Code through the bridge (`read_job_draft`, `fill_job_step`), see the 
 only you save it. The named queries and relationship types offered come from the job's source
 in your source config, read without connecting.
 
-Selecting a row tells graphkit-core (and qt-graphkit-app, when it is open) what you are looking
-at. So in Claude Code, connected through the MCP bridge `qt-graphkit-mcp`, you can say "read the
+**With qt-graphkit-app open** on the repository (its editor link on), graphkit-core shows the
+job in its graph (0.0.11, proposal B step B5): selecting Selection runs the job's named query
+there and selects its sample; a pass shows where it stops; Pilot shows its targets. **Pick in
+Graph...** on those rows asks you to select nodes in the app; its **Done** fills the row's node
+ids. The Job Builder view says "graph open" while this works. Without the app nothing changes:
+type the node ids instead.
+
+Selecting a row tells graphkit-core what you are looking at; the core passes it on to
+qt-graphkit-app when it is open. What you select in the app's graph is passed to the core too. So in Claude Code, connected through the MCP bridge `qt-graphkit-mcp`, you can say "read the
 selected material" and Claude finds it with the `editor_focus` tool.
 
 Planned: Reveal in graph / Open in editor, and Run in graphkit for query parts.

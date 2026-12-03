@@ -32,8 +32,8 @@ describe:  # core -> shell: what to draw (the shell holds no knowledge of the mo
         max?, min?, placeholder?}]"
       mode: "steps (ask each field in turn) | menu (list the fields to change any, B4)"
     use: >-
-      the shell asks with quick picks and input boxes; the webview comes with the first form
-      that needs several fields on one page
+      the shell asks a form with one field by quick pick or input box; the selected builder
+      node's form with several fields is drawn in one webview (Job Builder: Values, 0.0.10)
   - name: describe.changed
     params: {panels: [ids], version: number}
     use: >-

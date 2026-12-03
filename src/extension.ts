@@ -7,6 +7,7 @@
 
 import * as vscode from "vscode";
 import { addSelection, chooseTarget, importFile, pasteClipboard } from "./capture";
+import { FormView } from "./render/formView";
 import { DescribedTree, Row } from "./render/tree";
 import { Session } from "./session";
 
@@ -16,6 +17,8 @@ export function activate(ctx: vscode.ExtensionContext): void {
   const tree = vscode.window.createTreeView("qtGraphkit.workItems", { treeDataProvider: view, showCollapseAll: true });
   const builder = new DescribedTree(session, "builder");
   const builderTree = vscode.window.createTreeView("qtGraphkit.builder", { treeDataProvider: builder });
+  const formView = new FormView(session);
+  builder.formView = formView;
   // a command on a row goes to the view that drew it (from a menu), else the focused view's selection
   const owner = (row?: Row): [DescribedTree, Row | undefined] => {
     if (row) {
@@ -29,6 +32,8 @@ export function activate(ctx: vscode.ExtensionContext): void {
     session,
     tree,
     builderTree,
+    formView,
+    vscode.window.registerWebviewViewProvider(FormView.id, formView),
     tree.onDidChangeSelection((e) => void view.select(e.selection[0])),
     builderTree.onDidChangeSelection((e) => void builder.select(e.selection[0])),
     vscode.window.registerFileDecorationProvider(view),

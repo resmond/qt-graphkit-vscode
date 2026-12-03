@@ -218,6 +218,16 @@ export class Session implements vscode.Disposable {
     }
   }
 
+  /** Call one of the core's projection methods; the result, or an Error saying what went
+   *  wrong, for a caller that shows it in place (the form view). */
+  async request<T>(method: string, params: Record<string, unknown>): Promise<T> {
+    const link = await this.connect(true);
+    if (!link) {
+      throw new Error(this.lastError || "graphkit-core is not running");
+    }
+    return (await link.call(method, params)) as T;
+  }
+
   /** A row was selected: the core makes it the editor focus (the editor_focus tool), and
    *  qt-graphkit-app hears it too while it is open (its own chat asks it). Only an open link:
    *  a selection never starts the core. */

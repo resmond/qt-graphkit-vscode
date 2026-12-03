@@ -112,7 +112,8 @@ async function askMenu(form: DescribedForm): Promise<Record<string, string> | un
   }
 }
 
-function problem(field: DescribedField, value: string): string | undefined {
+/** What is wrong with a value as the person types it; the core checks again on submit. */
+export function problem(field: DescribedField, value: string): string | undefined {
   const v = value.trim();
   if (field.required && !v) {
     return "Required";

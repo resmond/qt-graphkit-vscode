@@ -6,6 +6,7 @@
 import * as vscode from "vscode";
 import type { Session } from "../session";
 import { askForm, DescribedForm } from "./form";
+import type { FormView } from "./formView";
 
 export interface DescribedAction {
   id: string;
@@ -52,6 +53,9 @@ export class DescribedTree implements vscode.TreeDataProvider<Row>, vscode.FileD
   readonly onDidChangeFileDecorations = this.decorationsChanged.event;
   private readonly decorations = new Map<string, vscode.FileDecoration>();
   private readonly rows = new WeakSet<object>();
+  /** Where this view's forms with several fields are drawn (the Job Builder's); without it,
+   *  every form is asked with quick picks. */
+  formView?: FormView;
 
   constructor(
     private readonly session: Session,
@@ -172,6 +176,10 @@ export class DescribedTree implements vscode.TreeDataProvider<Row>, vscode.FileD
     if (!form) {
       return;
     }
+    if (this.formView && form.fields.filter((f) => f.kind !== "readonly").length > 1) {
+      await this.formView.show(this.panel, row.id, row.form, true); // all fields on one page
+      return;
+    }
     const values = await askForm(form);
     if (!values) {
       return;
@@ -190,6 +198,13 @@ export class DescribedTree implements vscode.TreeDataProvider<Row>, vscode.FileD
   async select(row: Row | undefined): Promise<void> {
     if (row && !isLocal(row)) {
       await this.session.select(this.panel, row.id);
+    }
+    if (this.formView) {
+      if (row && !isLocal(row) && row.form) {
+        await this.formView.show(this.panel, row.id, row.form, false);
+      } else if (row) {
+        this.formView.clear(isLocal(row) ? row.text : `${row.label}: nothing to set here.`);
+      }
     }
   }
 }

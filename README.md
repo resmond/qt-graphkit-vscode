@@ -41,8 +41,11 @@ graphkit-core with these methods; an older one is reported in the view.
 The **Job Builder** view (0.0.9, proposal B step B4) shows the job being built for a work item
 as a tree: the job, its intent, selection, traversal passes, context, task and runs. Each row
 shows its state (empty, filled, problem) and what is set; its tooltip says what is wrong or
-missing. Click a row (or its pencil) to change its values; a row's **Actions...** adds or
-removes traversal passes and saves the job. Open a job from a work item's **Actions... > Open
+missing. Select a row to see its values in **Job Builder: Values**, below it: all of
+the row's fields on one page, set with **Set** (0.0.10). A row with one field asks it in a list
+when clicked. A row's **Actions...** adds or removes traversal passes and saves the job. If
+Claude or another window changes the row while you edit, the page says so; **Set** keeps their
+changes to the fields you did not touch, and refuses if you both changed the same one. Open a job from a work item's **Actions... > Open
 in Job Builder**. graphkit-core holds the job and its rules: every window on the repository,
 and Claude Code through the bridge (`read_job_draft`, `fill_job_step`), see the same one, and
 only you save it. The named queries and relationship types offered come from the job's source

@@ -44,7 +44,7 @@ export class LinkError extends Error {
   }
 }
 
-/** Where running apps write their discovery files (the app's rpc/discovery.py). */
+/** Where running apps write their discovery files (graphkit-core's rpc/discovery.py). */
 export function runtimeDir(): string {
   const base = process.env.XDG_RUNTIME_DIR;
   if (base) {

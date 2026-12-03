@@ -38,6 +38,16 @@ with their defaults, and the extension draws them: one input box or list per que
 answers go back to the core, which checks them and writes (proposal B, step B3). It needs a
 graphkit-core with these methods; an older one is reported in the view.
 
+The **Job Builder** view (0.0.9, proposal B step B4) shows the job being built for a work item
+as a tree: the job, its intent, selection, traversal passes, context, task and runs. Each row
+shows its state (empty, filled, problem) and what is set; its tooltip says what is wrong or
+missing. Click a row (or its pencil) to change its values; a row's **Actions...** adds or
+removes traversal passes and saves the job. Open a job from a work item's **Actions... > Open
+in Job Builder**. graphkit-core holds the job and its rules: every window on the repository,
+and Claude Code through the bridge (`read_job_draft`, `fill_job_step`), see the same one, and
+only you save it. The named queries and relationship types offered come from the job's source
+in your source config, read without connecting.
+
 Selecting a row tells graphkit-core (and qt-graphkit-app, when it is open) what you are looking
 at. So in Claude Code, connected through the MCP bridge `qt-graphkit-mcp`, you can say "read the
 selected material" and Claude finds it with the `editor_focus` tool.
@@ -74,8 +84,8 @@ npm run build      # dist/extension.js
 
 Press F5 in VS Code to try it in an Extension Development Host. `npm run smoke -- <repository> [<graphkit-core command>]`
 starts or finds graphkit-core for the repository and calls it, as the extension does, without
-VS Code: it prints the session, the first rows of the Work Items view and a capture form, and
-writes nothing. `npm run package` makes a `.vsix`
+VS Code: it prints the session, the first rows of the Work Items view, the Job Builder's tree
+and a capture form, and writes nothing. `npm run package` makes a `.vsix`
 (it fetches `@vscode/vsce` with npx).
 
 ## License

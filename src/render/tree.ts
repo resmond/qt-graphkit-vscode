@@ -1,9 +1,11 @@
 // A tree view drawn from graphkit-core's description of a panel (describe.tree, proposal B3).
 // It knows nothing of what the rows are: the core gives each row's label, icon, tooltip, the
-// file a click opens, a decoration and the actions on offer, and decides what each action does.
+// file or form a click opens, a decoration and the actions on offer, and decides what each
+// action does and what a form's values mean.
 
 import * as vscode from "vscode";
 import type { Session } from "../session";
+import { askForm, DescribedForm } from "./form";
 
 export interface DescribedAction {
   id: string;
@@ -19,6 +21,7 @@ export interface DescribedNode {
   tooltip?: string; // Markdown; text from people and the web is escaped by the core
   state?: "empty" | "filled" | "problem";
   open?: string;
+  form?: string; // a click asks for this form: describe.form {form, facts: {panel, node}}
   decoration?: { badge: string; tooltip: string };
   actions?: DescribedAction[];
   children?: DescribedNode[];
@@ -48,6 +51,7 @@ export class DescribedTree implements vscode.TreeDataProvider<Row>, vscode.FileD
   private readonly decorationsChanged = new vscode.EventEmitter<vscode.Uri[]>();
   readonly onDidChangeFileDecorations = this.decorationsChanged.event;
   private readonly decorations = new Map<string, vscode.FileDecoration>();
+  private readonly rows = new WeakSet<object>();
 
   constructor(
     private readonly session: Session,
@@ -77,7 +81,13 @@ export class DescribedTree implements vscode.TreeDataProvider<Row>, vscode.FileD
     return out?.nodes ?? [];
   }
 
+  /** Whether this view drew ``row`` (commands on rows find their view by it). */
+  owns(row: Row | undefined): boolean {
+    return !!row && this.rows.has(row);
+  }
+
   getTreeItem(row: Row): vscode.TreeItem {
+    this.rows.add(row);
     const C = vscode.TreeItemCollapsibleState;
     if (isLocal(row)) {
       const t = new vscode.TreeItem(row.text, C.None);
@@ -99,15 +109,16 @@ export class DescribedTree implements vscode.TreeDataProvider<Row>, vscode.FileD
     }
     if (row.open) {
       t.command = { command: "qtGraphkit.openFile", title: "Open", arguments: [row.open] };
+    } else if (row.form) {
+      t.command = { command: "qtGraphkit.editNode", title: "Edit", arguments: [row] };
     }
     if (row.decoration) {
       const uri = vscode.Uri.from({ scheme: SCHEME, path: `/${this.panel}/${row.id}` });
       this.decorations.set(uri.toString(), new vscode.FileDecoration(row.decoration.badge, row.decoration.tooltip));
       t.resourceUri = uri;
     }
-    if (row.actions?.length) {
-      t.contextValue = "actions";
-    }
+    // menus pick their rows by these words (package.json, "viewItem =~")
+    t.contextValue = [row.actions?.length ? "actions" : "", row.form ? "form" : ""].filter(Boolean).join(" ") || undefined;
     return t;
   }
 
@@ -133,7 +144,7 @@ export class DescribedTree implements vscode.TreeDataProvider<Row>, vscode.FileD
         return;
       }
     }
-    const out = await this.session.describe<{ open?: string; as?: string; message?: string }>("events.action", {
+    const out = await this.session.describe<{ open?: string; as?: string; message?: string; show?: string }>("events.action", {
       panel: this.panel,
       node: row.id,
       action: pick.action.id,
@@ -141,8 +152,37 @@ export class DescribedTree implements vscode.TreeDataProvider<Row>, vscode.FileD
     if (out?.open) {
       await vscode.commands.executeCommand("qtGraphkit.openFile", out.open, out.as);
     }
+    if (out?.show) {
+      await vscode.commands.executeCommand(`qtGraphkit.${out.show}.focus`);
+    }
     if (out?.message) {
       void vscode.window.showInformationMessage(`qt-graphkit: ${out.message}`);
+    }
+  }
+
+  /** Ask for a row's form, then send the values; the core checks and applies them. */
+  async edit(row: Row | undefined): Promise<void> {
+    if (!row || isLocal(row) || !row.form) {
+      return;
+    }
+    const form = await this.session.describe<DescribedForm>("describe.form", {
+      form: row.form,
+      facts: { panel: this.panel, node: row.id },
+    });
+    if (!form) {
+      return;
+    }
+    const values = await askForm(form);
+    if (!values) {
+      return;
+    }
+    const out = await this.session.describe<{ message?: string }>("events.submit", {
+      form: form.form,
+      context: form.context ?? {},
+      values,
+    });
+    if (out?.message) {
+      void vscode.window.setStatusBarMessage(`qt-graphkit: ${out.message}`, 4000);
     }
   }
 

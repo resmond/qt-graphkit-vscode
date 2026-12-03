@@ -1,8 +1,8 @@
 {
   "name": "qt-graphkit-vscode",
   "displayName": "qt-graphkit",
-  "description": "Work items and materials of the repository you have open, kept by graphkit-core; the graph in qt-graphkit-app.",
-  "version": "0.0.8",
+  "description": "Work items, materials and the job builder of the repository you have open, kept by graphkit-core; the graph in qt-graphkit-app.",
+  "version": "0.0.9",
   "publisher": "resmond",
   "license": "LGPL-2.1-or-later",
   "repository": {
@@ -50,6 +50,12 @@
         "category": "qt-graphkit"
       },
       {
+        "command": "qtGraphkit.editNode",
+        "title": "Edit...",
+        "category": "qt-graphkit",
+        "icon": "$(edit)"
+      },
+      {
         "command": "qtGraphkit.addSelection",
         "title": "Keep Selection as Material",
         "category": "qt-graphkit"
@@ -76,6 +82,10 @@
         {
           "id": "qtGraphkit.workItems",
           "name": "Work Items"
+        },
+        {
+          "id": "qtGraphkit.builder",
+          "name": "Job Builder"
         }
       ]
     },
@@ -95,13 +105,23 @@
           "command": "qtGraphkit.chooseTarget",
           "when": "view == qtGraphkit.workItems",
           "group": "navigation@3"
+        },
+        {
+          "command": "qtGraphkit.refresh",
+          "when": "view == qtGraphkit.builder",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
         {
           "command": "qtGraphkit.nodeActions",
-          "when": "view == qtGraphkit.workItems && viewItem == actions",
+          "when": "view =~ /^qtGraphkit\\./ && viewItem =~ /\\bactions\\b/",
           "group": "qtGraphkit@1"
+        },
+        {
+          "command": "qtGraphkit.editNode",
+          "when": "view =~ /^qtGraphkit\\./ && viewItem =~ /\\bform\\b/",
+          "group": "inline"
         }
       ],
       "editor/context": [
@@ -125,6 +145,10 @@
         },
         {
           "command": "qtGraphkit.nodeActions",
+          "when": "false"
+        },
+        {
+          "command": "qtGraphkit.editNode",
           "when": "false"
         }
       ]

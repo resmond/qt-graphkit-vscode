@@ -180,7 +180,7 @@ Job: pad-callers   (work item 2026-12-02-pad-callers-7f3a, iteration v2-a91b)
 | B1 | Extract graphkit-core: qt-graphkit `model` and `sources`, plus the app's Qt-free modules (`core.yaml`). The app imports them | new graphkit-core repository (T2) |
 | B2 | The core as a sidecar: stdio RPC for the extension, MCP for Claude Code, one session per repository | graphkit-core |
 | B3 | A generic tree and form renderer in the extension, first used for work items and materials. **Done 2026-12-03** (qt-graphkit D22) | graphkit-core, qt-graphkit-vscode |
-| B4 | The scan model and its rules in the core; the builder panel built with B3 | graphkit-core, qt-graphkit-vscode |
+| B4 | The scan model and its rules in the core; the builder panel built with B3. **First cut 2026-12-03**: the rules, the panel with quick-pick forms (a "menu" form edits a node), Claude's draft tools on the same job. Still to come: the webview form, fan-out and budget estimates (they need counts), node-id fields filled by graph clicks (B5) | graphkit-core, qt-graphkit-vscode |
 | B5 | ui-srv joins as a presenter: `present.*` in, `events.*` out; the Qt builder window retires | qt-graphkit-app |
 
 B1 is the largest step, and it moves existing code without changing behaviour. Each step can be

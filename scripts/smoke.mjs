@@ -35,6 +35,14 @@ for (const n of top.nodes.slice(0, 2)) {
     }
   }
 }
+// the Job Builder (B4): the job open in the builder, if any, with each node's state
+const builderTree = await link.call("describe.tree", { panel: "builder" });
+const walk = (n, depth) => {
+  console.log(`${"  ".repeat(depth)}${n.state ? `[${n.state}] ` : ""}${n.label}${n.description ? `  (${n.description})` : ""}`);
+  for (const c of n.children ?? []) walk(c, depth + 1);
+};
+console.log("job builder:");
+builderTree.nodes.forEach((n) => walk(n, 1));
 const form = await link.call("describe.form", { form: "capture", facts: { source: "file", name: "box.scad" } });
 console.log(`form "${form.title}":`, form.fields.map((f) => `${f.key}${f.value ? `=${f.value}` : ""}`).join(", "));
 try {

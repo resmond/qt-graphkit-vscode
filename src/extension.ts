@@ -1,8 +1,8 @@
 // qt-graphkit for VS Code: the work items and materials of the repository you have open, kept
 // by graphkit-core, the repository's sidecar, which this extension starts when none runs
-// (qt-graphkit D21). The core describes the Work Items view and the capture questions as data;
-// this extension draws them and passes on what the person does (proposal B, B3). It never
-// writes work item files itself. qt-graphkit-app keeps the graph, the Python console, scripts
+// (qt-graphkit D21). The core describes the Work Items and Job Builder views and the capture
+// questions as data; this extension draws them and passes on what the person does (proposal B,
+// B3 and B4). It never writes work item files itself. qt-graphkit-app keeps the graph, the Python console, scripts
 // and configuration.
 
 import * as vscode from "vscode";
@@ -14,22 +14,44 @@ export function activate(ctx: vscode.ExtensionContext): void {
   const session = new Session(ctx.workspaceState);
   const view = new DescribedTree(session, "workItems");
   const tree = vscode.window.createTreeView("qtGraphkit.workItems", { treeDataProvider: view, showCollapseAll: true });
+  const builder = new DescribedTree(session, "builder");
+  const builderTree = vscode.window.createTreeView("qtGraphkit.builder", { treeDataProvider: builder });
+  // a command on a row goes to the view that drew it (from a menu), else the focused view's selection
+  const owner = (row?: Row): [DescribedTree, Row | undefined] => {
+    if (row) {
+      return [builder.owns(row) ? builder : view, row];
+    }
+    return builderTree.visible && builderTree.selection[0] ? [builder, builderTree.selection[0]] : [view, tree.selection[0]];
+  };
   const command = (name: string, fn: (...args: never[]) => unknown) =>
     vscode.commands.registerCommand(`qtGraphkit.${name}`, fn);
   ctx.subscriptions.push(
     session,
     tree,
+    builderTree,
     tree.onDidChangeSelection((e) => void view.select(e.selection[0])),
+    builderTree.onDidChangeSelection((e) => void builder.select(e.selection[0])),
     vscode.window.registerFileDecorationProvider(view),
     command("openFile", (file: string, as?: string) => openFile(file, as)),
     command("connect", async () => {
       await session.connect(false);
       view.refresh();
+      builder.refresh();
     }),
-    command("refresh", () => view.refresh()),
+    command("refresh", () => {
+      view.refresh();
+      builder.refresh();
+    }),
     command("openWorkItem", () => openWorkItem(session)),
     command("chooseTarget", () => chooseTarget(session)),
-    command("nodeActions", (row: Row) => view.runAction(row ?? tree.selection[0])),
+    command("nodeActions", (row?: Row) => {
+      const [panel, r] = owner(row);
+      return panel.runAction(r);
+    }),
+    command("editNode", (row?: Row) => {
+      const [panel, r] = owner(row);
+      return panel.edit(r);
+    }),
     command("addSelection", () => addSelection(session)),
     command("pasteClipboard", () => pasteClipboard(session)),
     command("importFile", (uri?: vscode.Uri) => importFile(session, uri)),

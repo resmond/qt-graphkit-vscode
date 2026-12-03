@@ -18,18 +18,22 @@ envelope:
 describe:  # core -> shell: what to draw (the shell holds no knowledge of the model)
   - name: describe.tree
     params:
-      id: "a panel id: workItems, materials, job"
-      nodes: "[{id, label, description, icon, state: empty|filled|problem, children: [...],
-        actions: [{id, label}]}]"
-    use: the shell replaces the panel's tree
+      id: "a panel id: workItems (B3), builder (B4)"
+      nodes: "[{id, label, description, icon, state: empty|filled|problem, open?, form?,
+        children: [...], actions: [{id, label, confirm?}]}]"
+    use: >-
+      the shell replaces the panel's tree; a click opens the row's file, or asks for its form
+      (describe.form {form, facts: {panel, node}}, B4)
   - name: describe.form
     params:
-      form: "a form id: capture, target (B3); node forms come with B4"
-      facts: "what only the shell knows, e.g. {source, name, lines}"
-      node: id
-      fields: "[{key, label, kind, value, choices?, required?, problem?, readonly?}]"
-      actions: "[{id, label, confirm?}]"
-    use: the shell draws the selected node's form in the webview
+      form: "a form id: capture, target (B3); job-node, one per builder node (B4)"
+      facts: "what only the shell knows, e.g. {source, name, lines}; for job-node {panel, node}"
+      fields: "[{key, label, kind: text|choice|number|flag|readonly, value, choices?, required?,
+        max?, min?, placeholder?}]"
+      mode: "steps (ask each field in turn) | menu (list the fields to change any, B4)"
+    use: >-
+      the shell asks with quick picks and input boxes; the webview comes with the first form
+      that needs several fields on one page
   - name: describe.changed
     params: {panels: [ids], version: number}
     use: >-
@@ -45,8 +49,11 @@ shell_events:  # shell -> core
   - name: events.edit
     params: {node: id, key: field, value: any}
   - name: events.action
-    params: {node: id, action: id}
-    note: Save, start a run, open in editor; the core decides what each does
+    params: {panel: id, node: id, action: id}
+    note: >-
+      Save, start a run, open in editor; the core decides what each does. The reply may say
+      what the shell does next: {open, as?}, {message}, {show: panel} (B4: Open in Job Builder
+      shows the builder)
   - name: events.editor
     params: {file: "repository-relative path", selection: "{start, end}"}
     note: what the person is looking at in VS Code (today's editor.focus)

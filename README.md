@@ -65,8 +65,9 @@ npm run check      # type-check
 npm run build      # dist/extension.js
 ```
 
-Press F5 in VS Code to try it in an Extension Development Host. `npm run smoke -- <repository>`
-checks the link against a running app, without VS Code. `npm run package` makes a `.vsix`
+Press F5 in VS Code to try it in an Extension Development Host. `npm run smoke -- <repository> [<graphkit-core command>]`
+starts or finds graphkit-core for the repository and calls it, as the extension does, without
+VS Code. `npm run package` makes a `.vsix`
 (it fetches `@vscode/vsce` with npx).
 
 ## License

@@ -1,10 +1,15 @@
 // The connection to graphkit-core, the repository's sidecar (qt-graphkit D21), shared by the
 // views and commands: start or find it on demand, keep the status bar in step, pass on its
-// notifications, and remember the target work item. The editor focus also goes to
-// qt-graphkit-app while it is open, for its own chat.
+// notifications. The core holds the session's state (the target work item, the editor focus);
+// the focus also goes to qt-graphkit-app while it is open, for its own chat.
 
 import * as vscode from "vscode";
-import { APP_DIR, CORE_DIR, forDirectory, LinkClient, runtimeDir, startCore, ToolInfo } from "./link";
+import { APP_DIR, CORE_DIR, forDirectory, LinkClient, runtimeDir, startCore } from "./link";
+
+/** The methods this extension needs from graphkit-core (B3); an older core lacks them. */
+const NEEDS = ["describe.tree", "describe.form", "events.select", "events.action", "events.submit", "session.state"];
+/** Where versions up to 0.0.7 kept the target work item (now the core's). */
+const OLD_TARGET = "qtGraphkit.target";
 
 export class Session implements vscode.Disposable {
   private link: LinkClient | undefined;
@@ -12,12 +17,14 @@ export class Session implements vscode.Disposable {
   private starting: Promise<void> | undefined;
   /** Why the last connect failed, for the Work Items view. */
   lastError = "";
-  private toolsCache: ToolInfo[] | undefined;
   private readonly status: vscode.StatusBarItem;
   readonly log: vscode.OutputChannel;
   private readonly changed = new vscode.EventEmitter<string>();
-  /** Fires when the app says something changed ("workItems.changed"), or the link opens or closes. */
+  /** Fires when the core says something shown changed (describe.changed), or the link opens or closes. */
   readonly onChanged = this.changed.event;
+  /** The target work item, from the core (session.state). */
+  target: string | undefined;
+  private targetTitle = "";
 
   constructor(private readonly state: vscode.Memento) {
     this.log = vscode.window.createOutputChannel("qt-graphkit");
@@ -39,14 +46,37 @@ export class Session implements vscode.Disposable {
     return this.link !== undefined;
   }
 
-  /** The work item new materials go to (chosen in the Work Items view or when asked). */
-  get target(): string | undefined {
-    return this.state.get<string>("qtGraphkit.target");
+  /** Read the core's session state (the target) and show it in the status bar. */
+  private async readState(): Promise<void> {
+    if (!this.link) {
+      return;
+    }
+    try {
+      const st = (await this.link.call("session.state")) as { target: string | null; target_title: string };
+      this.target = st.target ?? undefined;
+      this.targetTitle = st.target_title;
+    } catch (e) {
+      this.log.appendLine(`session.state: ${(e as Error).message}`);
+    }
+    this.showStatus();
   }
 
-  async setTarget(id: string | undefined): Promise<void> {
-    await this.state.update("qtGraphkit.target", id);
-    this.showStatus();
+  /** A target this window remembered before the core held it: hand it over once. */
+  private async handOverTarget(): Promise<void> {
+    const old = this.state.get<string>(OLD_TARGET);
+    if (!old || !this.link) {
+      return;
+    }
+    await this.state.update(OLD_TARGET, undefined);
+    if (this.target) {
+      return; // the core has one already
+    }
+    try {
+      await this.link.call("events.submit", { form: "target", values: { work_item: old } });
+      await this.readState();
+    } catch (e) {
+      this.log.appendLine(`the old target ${old} was not kept: ${(e as Error).message}`);
+    }
   }
 
   repository(): string | undefined {
@@ -99,12 +129,22 @@ export class Session implements vscode.Disposable {
       }
       return undefined;
     }
-    this.toolsCache = undefined;
+    const missing = NEEDS.filter((m) => !((this.link?.hello.methods as string[] | undefined) ?? []).includes(m));
+    if (missing.length) {
+      this.lastError = `graphkit-core (pid ${inst.pid}) is older than this extension: update it, then stop it so it restarts`;
+      this.log.appendLine(`${this.lastError} (missing ${missing.join(", ")})`);
+      this.link.close();
+      this.dropped();
+      if (!quiet) {
+        void vscode.window.showErrorMessage(`qt-graphkit: ${this.lastError}`);
+      }
+      return undefined;
+    }
     this.lastError = "";
     this.link.on("notification", (method: string, params: unknown) => {
       this.log.appendLine(`${new Date().toISOString()} ${method} ${JSON.stringify(params ?? {})}`);
-      if (method === "workItems.changed") {
-        this.changed.fire(method);
+      if (method === "describe.changed") {
+        void this.readState().then(() => this.changed.fire(method));
       }
     });
     this.link.on("close", () => {
@@ -112,7 +152,8 @@ export class Session implements vscode.Disposable {
       this.dropped();
     });
     this.log.appendLine(`connected to graphkit-core pid ${inst.pid}: ${String(this.link.hello.work_items_dir)}`);
-    this.showStatus();
+    await this.readState();
+    await this.handOverTarget();
     this.changed.fire("connected");
     return this.link;
   }
@@ -162,20 +203,41 @@ export class Session implements vscode.Disposable {
     }
   }
 
-  /** Tell the core what is selected, for the editor_focus tool, and qt-graphkit-app too while
-   *  it is open (its own chat asks it); quietly skipped without a link. */
-  async focus(selected: Record<string, string | undefined>): Promise<void> {
-    const params = Object.fromEntries(Object.entries({ ...selected, target: this.target }).filter(([, v]) => v));
-    for (const link of [this.link, await this.appLink()]) {
-      // only open links: a selection never starts the core
-      const methods = (link?.hello.methods as string[] | undefined) ?? [];
-      if (!link || !methods.includes("editor.focus")) {
-        continue;
-      }
+  /** Call one of the core's projection methods (describe.*, events.*); the result, or
+   *  undefined after showing the error. */
+  async describe<T>(method: string, params: Record<string, unknown>): Promise<T | undefined> {
+    const link = await this.connect(true);
+    if (!link) {
+      return undefined;
+    }
+    try {
+      return (await link.call(method, params)) as T;
+    } catch (e) {
+      void vscode.window.showErrorMessage(`qt-graphkit: ${(e as Error).message}`);
+      return undefined;
+    }
+  }
+
+  /** A row was selected: the core makes it the editor focus (the editor_focus tool), and
+   *  qt-graphkit-app hears it too while it is open (its own chat asks it). Only an open link:
+   *  a selection never starts the core. */
+  async select(panel: string, node: string): Promise<void> {
+    if (!this.link) {
+      return;
+    }
+    let focus: Record<string, string> = {};
+    try {
+      focus = ((await this.link.call("events.select", { panel, node })) as { focus: Record<string, string> }).focus;
+    } catch (e) {
+      this.log.appendLine(`events.select: ${(e as Error).message}`);
+      return;
+    }
+    const app = await this.appLink();
+    if (app && ((app.hello.methods as string[] | undefined) ?? []).includes("editor.focus")) {
       try {
-        await link.call("editor.focus", params);
+        await app.call("editor.focus", focus);
       } catch (e) {
-        this.log.appendLine(`editor.focus: ${(e as Error).message}`);
+        this.log.appendLine(`editor.focus (app): ${(e as Error).message}`);
       }
     }
   }
@@ -202,22 +264,9 @@ export class Session implements vscode.Disposable {
     return this.app;
   }
 
-  /** The values a tool's argument may take (its schema's enum), e.g. material types. */
-  async choices(tool: string, arg: string): Promise<string[]> {
-    const link = await this.connect(true);
-    if (!link) {
-      return [];
-    }
-    this.toolsCache ??= await link.tools("user");
-    const spec = this.toolsCache.find((t) => t.name === tool);
-    const props = (spec?.schema as { properties?: Record<string, { enum?: string[] }> })?.properties;
-    return props?.[arg]?.enum ?? [];
-  }
-
   private dropped(): void {
     const had = this.link !== undefined;
     this.link = undefined;
-    this.toolsCache = undefined;
     this.showStatus();
     if (had) {
       this.changed.fire("disconnected");
@@ -225,7 +274,7 @@ export class Session implements vscode.Disposable {
   }
 
   private showStatus(): void {
-    const target = this.target ? `\nNew materials go to: ${this.target}` : "";
+    const target = this.target ? `\nNew materials go to: ${this.targetTitle || this.target}` : "";
     if (this.link) {
       this.status.text = "$(type-hierarchy) graphkit";
       this.status.tooltip = `Connected to graphkit-core (pid ${this.link.instance.pid})\n${String(this.link.hello.work_items_dir)}${target}`;

@@ -7,13 +7,14 @@ keeps the graph view, the Python console, scripts and its configuration. All of 
 the **editor link**: a local socket that only your user can reach (protocol: qt-graphkit-app
 `docs/editor-link.md`, decisions D18 and D21 in qt-graphkit).
 
-Version 0.0.7:
+Version 0.0.8:
 - **Work Items** view in the Explorer: work items, each with its charter (intent and
   background, rarely revised), its iterations (where things stand, newest first) and its
   materials. Hovering over a material shows its summary, why it was kept and its origin.
   Clicking opens it. The view refreshes when graphkit-core reports a change.
-- **Target work item:** where new materials go. Right-click a work item to set it, or use
-  the target button on the view.
+- **Target work item:** where new materials go, kept by graphkit-core, so every window on the
+  repository and Claude see the same one. Right-click a work item and choose **Actions... >
+  Set as Target**, or use the target button on the view. With no target, a capture asks first.
 - **Keep Selection as Material** (editor context menu): whole lines, recorded with the
   repository-relative path, the lines and the commit, and a note when the file has uncommitted
   or unsaved changes.
@@ -30,6 +31,12 @@ row shows the label, or the title without a leading "Issue #N:", and the issue o
 number from its URL. A red dot at the end of the row marks a private material. The in-app Claude can label existing
 materials with `annotate_materials`. Markdown opens in its preview; set
 `qtGraphkit.openMarkdownAs` to `source` to open it as text instead.
+
+Since 0.0.8 the extension holds no knowledge of work items. graphkit-core describes the view's
+rows (label, icon, tooltip, what a click opens, the actions on offer) and the capture questions
+with their defaults, and the extension draws them: one input box or list per question. The
+answers go back to the core, which checks them and writes (proposal B, step B3). It needs a
+graphkit-core with these methods; an older one is reported in the view.
 
 Selecting a row tells graphkit-core (and qt-graphkit-app, when it is open) what you are looking
 at. So in Claude Code, connected through the MCP bridge `qt-graphkit-mcp`, you can say "read the
@@ -67,7 +74,8 @@ npm run build      # dist/extension.js
 
 Press F5 in VS Code to try it in an Extension Development Host. `npm run smoke -- <repository> [<graphkit-core command>]`
 starts or finds graphkit-core for the repository and calls it, as the extension does, without
-VS Code. `npm run package` makes a `.vsix`
+VS Code: it prints the session, the first rows of the Work Items view and a capture form, and
+writes nothing. `npm run package` makes a `.vsix`
 (it fetches `@vscode/vsce` with npx).
 
 ## License

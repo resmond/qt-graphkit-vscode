@@ -2,7 +2,7 @@
   "name": "qt-graphkit-vscode",
   "displayName": "qt-graphkit",
   "description": "Work items and materials of the repository you have open, kept by graphkit-core; the graph in qt-graphkit-app.",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "publisher": "resmond",
   "license": "LGPL-2.1-or-later",
   "repository": {
@@ -45,13 +45,8 @@
         "icon": "$(target)"
       },
       {
-        "command": "qtGraphkit.setTarget",
-        "title": "Set as Target for New Materials",
-        "category": "qt-graphkit"
-      },
-      {
-        "command": "qtGraphkit.openProvenance",
-        "title": "Open Provenance",
+        "command": "qtGraphkit.nodeActions",
+        "title": "Actions...",
         "category": "qt-graphkit"
       },
       {
@@ -104,12 +99,9 @@
       ],
       "view/item/context": [
         {
-          "command": "qtGraphkit.setTarget",
-          "when": "view == qtGraphkit.workItems && viewItem == workItem"
-        },
-        {
-          "command": "qtGraphkit.openProvenance",
-          "when": "view == qtGraphkit.workItems && viewItem == material"
+          "command": "qtGraphkit.nodeActions",
+          "when": "view == qtGraphkit.workItems && viewItem == actions",
+          "group": "qtGraphkit@1"
         }
       ],
       "editor/context": [
@@ -128,15 +120,11 @@
       ],
       "commandPalette": [
         {
-          "command": "qtGraphkit.setTarget",
-          "when": "false"
-        },
-        {
-          "command": "qtGraphkit.openProvenance",
-          "when": "false"
-        },
-        {
           "command": "qtGraphkit.openFile",
+          "when": "false"
+        },
+        {
+          "command": "qtGraphkit.nodeActions",
           "when": "false"
         }
       ]

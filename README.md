@@ -62,6 +62,12 @@ Selecting a row tells graphkit-core what you are looking at; the core passes it 
 qt-graphkit-app when it is open. What you select in the app's graph is passed to the core too. So in Claude Code, connected through the MCP bridge `qt-graphkit-mcp`, you can say "read the
 selected material" and Claude finds it with the `editor_focus` tool.
 
+The **Perspectives** view (0.0.12, perspectives step 5) lists the perspectives saved in the
+repository's work items folder (`perspectives/`); a click opens the file. With qt-graphkit-app
+open, it starts with the one the graph shows now, and a saved one's **Actions... > Show in
+Graph** shows it there. Claude, in the app's chat or through the bridge, changes how the graph
+is shown and saves it (`save_perspective`, which you approve); the core writes the file.
+
 Planned: Reveal in graph / Open in editor, and Run in graphkit for query parts.
 
 ## Use

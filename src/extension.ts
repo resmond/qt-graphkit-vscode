@@ -19,12 +19,18 @@ export function activate(ctx: vscode.ExtensionContext): void {
   const builderTree = vscode.window.createTreeView("qtGraphkit.builder", { treeDataProvider: builder });
   // the builder says when the graph is there to show its nodes and fill node ids (B5)
   const graphShown = () => (builderTree.description = session.graph ? "graph open" : "");
+  // the perspective the graph shows and the saved ones; Show in Graph asks the app (D25 step 5)
+  const perspectives = new DescribedTree(session, "perspectives");
+  const perspectivesTree = vscode.window.createTreeView("qtGraphkit.perspectives", { treeDataProvider: perspectives });
   const formView = new FormView(session);
   builder.formView = formView;
   // a command on a row goes to the view that drew it (from a menu), else the focused view's selection
   const owner = (row?: Row): [DescribedTree, Row | undefined] => {
     if (row) {
-      return [builder.owns(row) ? builder : view, row];
+      return [builder.owns(row) ? builder : perspectives.owns(row) ? perspectives : view, row];
+    }
+    if (perspectivesTree.visible && perspectivesTree.selection[0]) {
+      return [perspectives, perspectivesTree.selection[0]];
     }
     return builderTree.visible && builderTree.selection[0] ? [builder, builderTree.selection[0]] : [view, tree.selection[0]];
   };
@@ -34,21 +40,25 @@ export function activate(ctx: vscode.ExtensionContext): void {
     session,
     tree,
     builderTree,
+    perspectivesTree,
     session.onChanged(graphShown),
     formView,
     vscode.window.registerWebviewViewProvider(FormView.id, formView),
     tree.onDidChangeSelection((e) => void view.select(e.selection[0])),
     builderTree.onDidChangeSelection((e) => void builder.select(e.selection[0])),
+    perspectivesTree.onDidChangeSelection((e) => void perspectives.select(e.selection[0])),
     vscode.window.registerFileDecorationProvider(view),
     command("openFile", (file: string, as?: string) => openFile(file, as)),
     command("connect", async () => {
       await session.connect(false);
       view.refresh();
       builder.refresh();
+      perspectives.refresh();
     }),
     command("refresh", () => {
       view.refresh();
       builder.refresh();
+      perspectives.refresh();
     }),
     command("openWorkItem", () => openWorkItem(session)),
     command("chooseTarget", () => chooseTarget(session)),

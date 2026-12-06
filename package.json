@@ -2,7 +2,7 @@
   "name": "qt-graphkit-vscode",
   "displayName": "qt-graphkit",
   "description": "Work items, materials and the job builder of the repository you have open, kept by graphkit-core; the graph in qt-graphkit-app.",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "publisher": "resmond",
   "license": "LGPL-2.1-or-later",
   "repository": {
@@ -91,6 +91,10 @@
           "type": "webview",
           "id": "qtGraphkit.form",
           "name": "Job Builder: Values"
+        },
+        {
+          "id": "qtGraphkit.perspectives",
+          "name": "Perspectives"
         }
       ]
     },
